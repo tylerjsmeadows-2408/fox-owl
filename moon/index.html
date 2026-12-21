@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why the Moon changes shape</title>
+<meta name="claude:search" content="An animated picture story for small children about why the Moon looks different on different nights. The top shows the Sun, Earth and Moon from space, with the Sun lighting one side of the Moon as it goes around the Earth; the bottom is a night-sky window showing the Moon's shape from Earth. Short captions, play, pause and step buttons. A moon phases explainer for preschoolers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1230;--ink:#f4f1e8;--soft:#aab3d6;--sun:#ffd23f;--line:#26305e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Andika,"Comic Sans MS",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+h1{margin:0;padding:12px 16px 0;font-size:clamp(18px,3.2vw,24px);font-weight:700;color:var(--soft)}
+.scenes{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1.5fr) minmax(0,1fr);gap:12px;padding:12px 16px 0}
+@media (min-aspect-ratio:4/3){.scenes{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+.box{position:relative;border-radius:18px;overflow:hidden;background:#060a1f}
+.box canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.win{border:6px solid #d9cfb8;box-shadow:0 0 0 2px #00000055 inset;transition:box-shadow .4s,border-color .4s}
+.win.hi{border-color:var(--sun);box-shadow:0 0 28px #ffd23f88}
+.tag{position:absolute;left:10px;top:8px;font-size:14px;color:var(--soft);background:#0b1230cc;padding:2px 10px;border-radius:99px}
+.cap{min-height:3.2em;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 20px 4px;font-size:clamp(22px,4.2vw,36px);font-weight:700;line-height:1.2;transition:opacity .25s}
+.cap.out{opacity:0}
+.ctl{display:flex;align-items:center;justify-content:center;gap:14px;padding:6px 16px 14px;flex-wrap:wrap}
+button{font:inherit;color:var(--ink);background:#1b2554;border:0;border-radius:99px;width:56px;height:56px;display:grid;place-items:center;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+button svg{width:26px;height:26px;fill:currentColor}
+#play{width:76px;height:76px;background:var(--sun);color:#1a1300}
+#play svg{width:34px;height:34px}
+.dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:100%}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--sun)}
+.dots i.past{background:#6b74a6}
+.start{position:absolute;inset:0;display:grid;place-items:center;background:#060a1f88}
+.start button{width:auto;height:auto;padding:18px 34px;background:var(--sun);color:#1a1300;font-size:28px;font-weight:700;gap:10px;display:flex;align-items:center}
+.start[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>Why the Moon changes shape</h1>
+<div class="scenes">
+  <div class="box" id="spaceBox">
+    <canvas id="space" aria-label="The Sun, the Earth and the Moon, seen from space" role="img"></canvas>
+    <div class="start" id="start"><button id="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span id="goTxt">Watch the story</span></button></div>
+  </div>
+  <div class="box win" id="winBox">
+    <canvas id="sky" aria-label="The Moon in the night sky, as we see it from Earth" role="img"></canvas>
+    <span class="tag">What we see from Earth</span>
+  </div>
+</div>
+<div class="cap" id="cap" aria-live="polite">Look up at night. The Moon looks different on different nights!</div>
+<div class="ctl">
+  <button id="restart" aria-label="Start again"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
+  <button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15.5 4.5 8 12l7.5 7.5 1.6-1.6L11.2 12l5.9-5.9z"/></svg></button>
+  <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" id="playIco"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+  <button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M8.5 4.5 16 12l-7.5 7.5-1.6-1.6 5.9-5.9-5.9-5.9z"/></svg></button>
+  <div class="dots" id="dots" aria-hidden="true"></div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* The story. th = where the Moon is on its path (degrees; 0 = far side from the Sun = full Moon).
+   hi = what to point at. d = seconds on screen. */
+const S = [
+  { t: 'Look up at night. The Moon looks different on different nights!', th: 0, hi: 'window', d: 5 },
+  { t: 'This is the Sun. It is very, very bright.', hi: 'sun', d: 4.5 },
+  { t: 'This is our Earth. We live here!', hi: 'earth', d: 4.5 },
+  { t: 'This is the Moon. It can’t shine by itself.', hi: 'moon', d: 5 },
+  { t: 'The Sun shines on the Moon, like a big flashlight.', hi: 'rays', d: 5.5 },
+  { t: 'One side of the Moon is bright. The other side is dark.', hi: 'moon', d: 5.5 },
+  { t: 'The Moon goes around and around the Earth.', th: 360, mv: 6, hi: 'orbit', d: 7, sight: 1 },
+  { t: 'When the bright side faces us, we see a big, round Moon!', th: 360, hi: 'window', d: 6 },
+  { t: 'Now we see only half of the bright side.', th: 450, hi: 'window', d: 6 },
+  { t: 'Now just a little bit. A thin Moon!', th: 510, hi: 'window', d: 6 },
+  { t: 'Now the bright side faces away. The Moon is hiding!', th: 540, hi: 'window', d: 6.5 },
+  { t: 'Here it comes back, a little bit…', th: 570, hi: 'window', d: 5.5 },
+  { t: 'Half again…', th: 630, hi: 'window', d: 5 },
+  { t: 'Almost round…', th: 690, hi: 'window', d: 5 },
+  { t: 'Big and round again!', th: 720, hi: 'window', d: 5.5 },
+  { t: 'The Sun lights up the Moon. We see the bright part!', th: 720, hi: 'moon', d: 6 }
+];
+S.forEach((s, i) => { if (s.th == null) s.th = S[i - 1].th; if (s.sight == null) s.sight = i > 6 ? 1 : 0; });
+
+let step = 0, tIn = 0, held = 0, playing = false, last = performance.now(), ended = false;
+
+const dots = $('dots');
+dots.innerHTML = S.map(() => '<i></i>').join('');
+
+function setCap(txt) {
+  const c = $('cap');
+  c.classList.add('out');
+  setTimeout(() => { c.textContent = txt; c.classList.remove('out'); }, 220);
+}
+function go(i) {
+  step = Math.max(0, Math.min(S.length - 1, i));
+  tIn = 0; held = 0; ended = false;
+  setCap(S[step].t);
+  [...dots.children].forEach((d, k) => d.className = k === step ? 'on' : k < step ? 'past' : '');
+  $('winBox').classList.toggle('hi', S[step].hi === 'window');
+  window.claude?.hot?.snapshot?.(() => ({ step }));
+}
+function setPlay(p) {
+  playing = p;
+  $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
+  $('playIco').innerHTML = p ? '<path d="M6 4.5h4v15H6zM14 4.5h4v15h-4z"/>' : '<path d="M7 4.5v15l13-7.5z"/>';
+  $('start').hidden = p || !(ended || (step === 0 && held === 0));
+  if (!p) $('goTxt').textContent = ended ? 'Watch again' : 'Watch the story';
+}
+function begin() { if (ended) go(0); setPlay(true); }
+
+$('go').onclick = begin;
+$('play').onclick = () => playing ? setPlay(false) : begin();
+$('next').onclick = () => go(step + 1);
+$('back').onclick = () => go(step - 1);
+$('restart').onclick = () => { go(0); setPlay(true); };
+addEventListener('keydown', e => {
+  if (e.key === ' ') { e.preventDefault(); playing ? setPlay(false) : begin(); }
+  if (e.key === 'ArrowRight') go(step + 1);
+  if (e.key === 'ArrowLeft') go(step - 1);
+});
+
+const ease = k => k < .5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
+function theta() {
+  const s = S[step], from = step ? S[step - 1].th : s.th;
+  const k = Math.min(1, tIn / (s.mv || 2.6));
+  return from + (s.th - from) * ease(k);
+}
+
+/* ---------- canvases ---------- */
+const cv = {};
+for (const id of ['space', 'sky']) {
+  const c = $(id), x = c.getContext('2d');
+  cv[id] = { c, x, w: 1, h: 1 };
+  const sizer = new ResizeObserver(() => {
+    const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+    c.width = Math.max(1, r.width * d); c.height = Math.max(1, r.height * d);
+    cv[id].w = r.width; cv[id].h = r.height; x.setTransform(d, 0, 0, d, 0, 0);
+  });
+  sizer.observe(c);
+}
+
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const starsA = Array.from({ length: 140 }, () => [rnd(), rnd(), rnd() * 1.2 + .3, rnd()]);
+const starsB = Array.from({ length: 70 }, () => [rnd(), rnd() * .7, rnd() * 1.1 + .3, rnd()]);
+
+function stars(x, w, h, list, now) {
+  for (const [a, b, r, p] of list) {
+    x.globalAlpha = reduce ? .6 : .35 + .35 * Math.sin(now / 900 + p * 20);
+    x.fillStyle = '#fff';
+    x.beginPath(); x.arc(a * w, b * h, r, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+}
+
+function ring(x, cx, cy, r, now) {
+  const p = reduce ? 0 : (Math.sin(now / 260) + 1) / 2;
+  x.strokeStyle = `rgba(255,210,63,${.55 + .4 * p})`;
+  x.lineWidth = 3;
+  x.beginPath(); x.arc(cx, cy, r + 8 + p * 6, 0, 7); x.stroke();
+}
+
+function label(x, txt, cx, cy, on) {
+  x.font = `700 ${on ? 17 : 15}px Andika, sans-serif`;
+  x.textAlign = 'center'; x.textBaseline = 'top';
+  x.fillStyle = on ? '#ffd23f' : '#aab3d6';
+  x.fillText(txt, cx, cy);
+}
+
+function drawSpace(now) {
+  const { x, w, h } = cv.space, s = S[step], th = theta() * Math.PI / 180;
+  const g = x.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, '#0a0f2c'); g.addColorStop(1, '#050817');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  stars(x, w, h, starsA, now);
+
+  const sunR = Math.min(h * .33, w * .15), sx = sunR * .75, sy = h / 2;
+  const ex = w * .63, ey = h / 2;
+  const R = Math.min(w * .27, h * .37, ex - sx - sunR * 1.3);
+  const er = Math.max(14, Math.min(w, h) * .075), mr = er * .48;
+  const mx = ex + R * Math.cos(th), my = ey - R * Math.sin(th);
+
+  /* sunlight */
+  const rayOn = s.hi === 'rays';
+  const beam = x.createLinearGradient(0, 0, w, 0);
+  beam.addColorStop(0, `rgba(255,220,120,${rayOn ? .22 : .1})`); beam.addColorStop(1, 'rgba(255,220,120,0)');
+  x.fillStyle = beam; x.fillRect(0, 0, w, h);
+  if (!reduce || rayOn) {
+    x.lineCap = 'round';
+    for (let i = 0; i < 16; i++) {
+      const yy = (i + .5) / 16 * h, span = w - sx;
+      const xx = sx + sunR + ((now * (rayOn ? .12 : .05) + i * 211) % span);
+      x.strokeStyle = `rgba(255,225,140,${rayOn ? .55 : .18})`;
+      x.lineWidth = rayOn ? 3 : 2;
+      x.beginPath(); x.moveTo(xx, yy); x.lineTo(xx + (rayOn ? 46 : 26), yy); x.stroke();
+    }
+  }
+
+  /* the Moon's path */
+  const orbOn = s.hi === 'orbit';
+  x.setLineDash([6, 8]);
+  x.strokeStyle = orbOn ? 'rgba(255,210,63,.8)' : 'rgba(255,255,255,.2)';
+  x.lineWidth = orbOn ? 3 : 1.5;
+  x.beginPath(); x.arc(ex, ey, R, 0, 7); x.stroke();
+  x.setLineDash([]);
+
+  /* Sun */
+  const glow = x.createRadialGradient(sx, sy, sunR * .6, sx, sy, sunR * 1.9);
+  glow.addColorStop(0, 'rgba(255,200,60,.55)'); glow.addColorStop(1, 'rgba(255,200,60,0)');
+  x.fillStyle = glow; x.beginPath(); x.arc(sx, sy, sunR * 1.9, 0, 7); x.fill();
+  const sg = x.createRadialGradient(sx - sunR * .2, sy - sunR * .2, 0, sx, sy, sunR);
+  sg.addColorStop(0, '#fffbe0'); sg.addColorStop(.55, '#ffd84a'); sg.addColorStop(1, '#ffab1a');
+  x.fillStyle = sg; x.beginPath(); x.arc(sx, sy, sunR, 0, 7); x.fill();
+  if (s.hi === 'sun') ring(x, sx, sy, sunR, now);
+  label(x, 'Sun', sx, sy + sunR + 10, s.hi === 'sun');
+
+  /* sight line from the child to the Moon */
+  const ph = Math.atan2(my - ey, mx - ex);
+  const kx = ex + er * Math.cos(ph), ky = ey + er * Math.sin(ph);
+  if (s.sight) {
+    x.setLineDash([2, 6]); x.lineWidth = 2; x.strokeStyle = 'rgba(255,255,255,.45)';
+    x.beginPath(); x.moveTo(kx + Math.cos(ph) * er * .5, ky + Math.sin(ph) * er * .5);
+    x.lineTo(mx - Math.cos(ph) * (mr + 4), my - Math.sin(ph) * (mr + 4)); x.stroke(); x.setLineDash([]);
+  }
+
+  /* Earth: blue with land, night side shaded */
+  x.save(); x.beginPath(); x.arc(ex, ey, er, 0, 7); x.clip();
+  x.fillStyle = '#2f7fe0'; x.fillRect(ex - er, ey - er, er * 2, er * 2);
+  x.fillStyle = '#4caf6a';
+  for (const [a, b, r] of [[-.35, -.3, .42], [.3, .25, .38], [-.1, .45, .25], [.45, -.45, .22]]) {
+    x.beginPath(); x.ellipse(ex + a * er, ey + b * er, r * er, r * er * .7, a, 0, 7); x.fill();
+  }
+  const es = x.createLinearGradient(ex - er * .15, 0, ex + er * .35, 0);
+  es.addColorStop(0, 'rgba(4,6,20,0)'); es.addColorStop(1, 'rgba(4,6,20,.62)');
+  x.fillStyle = es; x.fillRect(ex - er, ey - er, er * 2, er * 2);
+  x.restore();
+  if (s.hi === 'earth') ring(x, ex, ey, er, now);
+  label(x, 'Earth', ex, ey + er + (my > ey && Math.abs(mx - ex) < er * 2 ? mr * 2 + 26 : 10), s.hi === 'earth');
+
+  /* a small child standing on Earth, facing the Moon */
+  const kh = Math.max(9, er * .42);
+  x.save(); x.translate(kx, ky); x.rotate(ph + Math.PI / 2);
+  x.strokeStyle = '#ff7a59'; x.fillStyle = '#ff7a59'; x.lineWidth = Math.max(2, kh * .14); x.lineCap = 'round';
+  x.beginPath(); x.moveTo(-kh * .18, 0); x.lineTo(0, -kh * .4); x.lineTo(kh * .18, 0); x.stroke();
+  x.beginPath(); x.moveTo(0, -kh * .4); x.lineTo(0, -kh * .78); x.stroke();
+  x.beginPath(); x.moveTo(0, -kh * .7); x.lineTo(kh * .25, -kh * 1.0); x.moveTo(0, -kh * .7); x.lineTo(-kh * .22, -kh * .55); x.stroke();
+  x.fillStyle = '#ffd9b8'; x.beginPath(); x.arc(0, -kh * .95, kh * .17, 0, 7); x.fill();
+  x.restore();
+
+  /* Moon: the side facing the Sun is bright */
+  x.save(); x.beginPath(); x.arc(mx, my, mr, 0, 7); x.clip();
+  x.fillStyle = '#34374a'; x.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+  const ms = x.createLinearGradient(mx - mr * .12, 0, mx + mr * .12, 0);
+  ms.addColorStop(0, '#ece8dc'); ms.addColorStop(1, 'rgba(236,232,220,0)');
+  x.fillStyle = ms; x.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+  x.fillStyle = 'rgba(120,115,105,.35)';
+  for (const [a, b, r] of [[-.4, -.2, .2], [-.15, .35, .14], [.3, -.35, .12]]) { x.beginPath(); x.arc(mx + a * mr, my + b * mr, r * mr, 0, 7); x.fill(); }
+  x.restore();
+  if (s.hi === 'moon') ring(x, mx, my, mr, now);
+  label(x, 'Moon', mx, my + mr + 8, s.hi === 'moon');
+}
+
+function drawSky(now) {
+  const { x, w, h } = cv.sky;
+  const g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#08113a'); g.addColorStop(1, '#22357a');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  stars(x, w, h, starsB, now);
+
+  const a = ((theta() % 360) + 360) % 360;
+  const side = a > 0.01 && a < 180 ? -1 : 1;           /* shrinking: bright on the left; growing: bright on the right */
+  const ca = Math.cos((a <= 180 ? a : 360 - a) * Math.PI / 180);
+  const r = Math.min(w * .22, h * .27), cx = w * .5, cy = h * .4;
+
+  x.fillStyle = 'rgba(255,255,255,.07)';
+  x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+
+  const N = 48;
+  x.beginPath();
+  for (let i = 0; i <= N; i++) { const t = -Math.PI / 2 + Math.PI * i / N; x.lineTo(cx + side * r * Math.cos(t), cy + r * Math.sin(t)); }
+  for (let i = 0; i <= N; i++) { const t = Math.PI / 2 - Math.PI * i / N; x.lineTo(cx - side * r * ca * Math.cos(t), cy + r * Math.sin(t)); }
+  x.closePath();
+  x.save();
+  x.shadowColor = 'rgba(255,248,220,.7)'; x.shadowBlur = r * .35 * (1 + ca) / 2;
+  x.fillStyle = '#f3efe2'; x.fill();
+  x.restore();
+  x.save(); x.clip();
+  x.fillStyle = 'rgba(150,145,130,.3)';
+  for (const [p, q, s] of [[-.35, -.2, .2], [-.1, .35, .14], [.3, -.3, .12], [.35, .25, .1]]) { x.beginPath(); x.arc(cx + p * r, cy + q * r, s * r, 0, 7); x.fill(); }
+  x.restore();
+
+  /* hills and a little house */
+  x.fillStyle = '#0a0f26';
+  x.beginPath(); x.moveTo(0, h);
+  x.lineTo(0, h * .8); x.quadraticCurveTo(w * .25, h * .68, w * .5, h * .8); x.quadraticCurveTo(w * .75, h * .9, w, h * .74);
+  x.lineTo(w, h); x.fill();
+  const hx = w * .18, hy = h * .76, hs = Math.max(16, Math.min(w, h) * .09);
+  x.beginPath(); x.moveTo(hx - hs * .6, hy); x.lineTo(hx, hy - hs * .55); x.lineTo(hx + hs * .6, hy); x.lineTo(hx + hs * .6, h); x.lineTo(hx - hs * .6, h); x.fill();
+  x.fillStyle = '#ffd23f'; x.fillRect(hx - hs * .18, hy + hs * .12, hs * .3, hs * .3);
+}
+
+function loop(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  tIn += dt;
+  if (playing) {
+    held += dt;
+    if (held >= S[step].d) {
+      if (step < S.length - 1) go(step + 1);
+      else { ended = true; setPlay(false); }
+    }
+  }
+  drawSpace(now); drawSky(now);
+  requestAnimationFrame(loop);
+}
+
+const boot = d => { go(d?.step | 0); requestAnimationFrame(loop); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
