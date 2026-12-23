@@ -117,7 +117,7 @@ void main(){
   float nn=smoothstep(.05,-.17,g);vec2 tw=vUv*vec2(900.,450.);float li=texture2D(xmap,vUv).r;li=li*li*(1.+lights*3.*n3(vec3(tw,time*3.)));emi+=vec3(1.,.63,.27)*li*2.6*cityK*nn*(1.-cd*.85);
   c+=alb*vec3(.10,.16,.30)*.07*nn;
   float ml=asin(clamp(dot(vO,normalize(vec3(.05,.985,.17))),-1.,1.)),am=abs(ml);float aw=exp(-pow((am-1.19-.03*(n3(vO*5.+time*.2)-.5))*17.,2.));
-  float cur=pow(n3(vec3(atan(vO.z,vO.x)*14.,am*3.,time*.55)),2.)*1.8+.15;emi+=mix(vec3(.12,1.,.45),vec3(.65,.2,1.),smoothstep(1.17,1.27,am))*aw*cur*(nn*.35+aurora*(.35+nn)*1.6);
+  float cur=pow(n3(vec3(atan(vO.z,vO.x)*14.,am*3.,time*.55)),2.)*1.8+.15;emi+=mix(vec3(.12,1.,.45),vec3(.65,.2,1.),smoothstep(1.17,1.27,am))*aw*cur*max(0.,nn*.35+aurora*(.35+nn)*1.6);
   #endif
   #ifdef STORM
   float du=clamp(pt.b,0.,1.);if(du>.003){vec3 q=vO*9.+vec3(time*.12,0.,time*.05);float f=fbm3(q+fbm2(q*1.7+time*.1)*1.5);float a=smoothstep(.12,.75,du*(.45+f*1.15));vec3 dc=mix(vec3(.62,.33,.17),vec3(1.,.68,.42),f)*(pow(max(g*.9+.1,0.),.9)*sunK);c=mix(c,dc,a*.93);}

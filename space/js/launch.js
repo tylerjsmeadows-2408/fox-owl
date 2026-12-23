@@ -1,5 +1,6 @@
 // Build a rocket piece by piece, choose a planet, count down from ten, and fly there.
 import * as T from 'three';
+import { away } from './input.js';
 import { view, grade } from './gl.js';
 import { Flight, Halt } from './cine.js';
 import { vehicle, ownParts, OWN, STEP } from './rockets.js';
@@ -83,7 +84,7 @@ export default class Launch extends Flight {
     this.free = this.free.filter(f => { f.t += dt; f.v.y -= 30 * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.z += dt * 2.5; if (f.t > 2.2) f.o.removeFromParent(); return f.t <= 2.2; });
     if (this.squash > 0) { this.squash = Math.max(0, this.squash - dt * 2.4); const s = Math.sin((1 - this.squash) * 12) * this.squash * .035; this.stack.scale.set(1 + s * .6, 1 - s, 1 + s * .6); }
     this.yc += ((this.ty ?? 5) - this.yc) * Math.min(1, dt * 3);
-    if (!voice.now && !this.drag) { this.idle += dt; if (this.idle > 15) { this.idle = 0; this.guide(); } }
+    if (!voice.now && !this.drag && !away()) { this.idle += dt; if (this.idle > 15) { this.idle = 0; this.guide(); } }
   }
   stackN(x) { return this.o.stages.includes(x) ? this.o.stages.indexOf(x) : 4; }
   async done() {

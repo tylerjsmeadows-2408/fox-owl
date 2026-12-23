@@ -1,4 +1,5 @@
 // Flying around the solar system: what is said, which buttons show, and what taps do.
+import { away } from './input.js';
 import { Solar } from './solar.js';
 import { Tricks } from './tricks.js';
 import { ui } from './ui.js';
@@ -67,7 +68,7 @@ export class Explore {
     this.solar.update(dt); this.tricks.update(dt);
     for (const id of Object.keys(this.solar.worlds)) { const w = this.solar.worlds[id]; if (w.glowT > 0) { w.glowT -= dt * 1.1; w.u.glow.value = Math.max(0, w.glowT) * 1.4; } }
     // a gentle nudge when nothing has been touched for a while
-    if (!voice.now && !this.solar.rig.fl) { this.idle += dt; const at = this.solar.at; if (at && this.idle > 13 && !this.hinted) { this.hinted = 1; this.nudge(at); } else if (at && this.idle > 32 && this.hinted === 1) { this.hinted = 2; if (LANDABLE(at)) { ui.handAt('#landBtn'); say('h_land').then(() => setTimeout(() => ui.nohand(), 900)); } } else if (!at && this.idle > 14 && !this.solar.line && !this.solar.farOn) { this.idle = -16; const ids = ['earth', 'saturn', 'mars', 'jupiter']; ui.handAt(`#ribbon [data-id=${ids[Math.random() * 4 | 0]}]`); say('pick').then(() => setTimeout(() => ui.nohand(), 1200)); } }
+    if (!voice.now && !this.solar.rig.fl && !away()) { this.idle += dt; const at = this.solar.at; if (at && this.idle > 13 && !this.hinted) { this.hinted = 1; this.nudge(at); } else if (at && this.idle > 32 && this.hinted === 1) { this.hinted = 2; if (LANDABLE(at)) { ui.handAt('#landBtn'); say('h_land').then(() => setTimeout(() => ui.nohand(), 900)); } } else if (!at && this.idle > 14 && !this.solar.line && !this.solar.farOn) { this.idle = -16; const ids = ['earth', 'saturn', 'mars', 'jupiter']; ui.handAt(`#ribbon [data-id=${ids[Math.random() * 4 | 0]}]`); say('pick').then(() => setTimeout(() => ui.nohand(), 1200)); } }
   }
   async nudge(at) { const f = factsOf(at), c = this.seen[at] = (this.seen[at] || 0) + 1; const my = this.n; if (f.length > 1) { if (!await say(f[(c - 1) % f.length])) return; } if (my === this.n) this.hint(my); }
 }

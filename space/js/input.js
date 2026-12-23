@@ -1,6 +1,11 @@
 // Fingers. Every touch ends up as down / move / up / tap / pinch on the scene that is showing.
 import { canvas } from './gl.js';
 export const input = { target: null, last: 0, on: true };
+/** somebody is there: called on every touch and whenever something new begins */
+export const here = () => { input.last = performance.now(); };
+/** nobody has touched the glass for a while: no more spoken reminders */
+export const away = () => performance.now() - input.last > 80000;
+addEventListener('pointerdown', here, true);
 const P = new Map();
 const call = (n, ...a) => { if (input.on) input.target?.[n]?.(...a); };
 canvas.addEventListener('pointerdown', e => {

@@ -44,7 +44,7 @@ export default class Apollo extends Mission {
   }
   sunny(v) { this.sun.copy(v).normalize(); this.sp.value.copy(this.sun).multiplyScalar(1e6); }
   /** a round world. at: where it is; near: it belongs to the picture itself, not to the far sky */
-  body(id, at, r, o = {}) { const w = new World({ ...byId[id], r: 1 }, { sunPos: this.sp, r }); this.back.add(w.group); if (o.fine) w.detail(true); else w.mid(); w.rate *= o.turn ?? .3; const b = { w, at: at.clone(), near: o.near }; w.group.position.copy(at); this.bodies.push(b); if (o.face !== undefined) { const d = (o.to || new V3(0, 0, 1)).clone().applyQuaternion(w.tilt.quaternion.clone().invert()); w.angle = Math.atan2(-d.z, d.x) - o.face * D; } return b; }
+  body(id, at, r, o = {}) { const w = new World({ ...byId[id], r: 1 }, { sunPos: this.sp, r }); this.back.add(w.group); if (o.fine) w.detail(true); else w.mid(); w.rate *= o.turn ?? .3; if (w.u.aurora && r < at.length() * .06) w.u.aurora.value = -.14; const b = { w, at: at.clone(), near: o.near }; w.group.position.copy(at); this.bodies.push(b); if (o.face !== undefined) { const d = (o.to || new V3(0, 0, 1)).clone().applyQuaternion(w.tilt.quaternion.clone().invert()); w.angle = Math.atan2(-d.z, d.x) - o.face * D; } return b; }
   /** both ships nose to nose: the door between them is the middle, the Eagle's feet point down */
   pair(eagle = this.lm) { const g = new T.Group(), l = new T.Group(), c = new T.Group(); l.add(eagle); eagle.position.set(0, .06 - TOP, 0); c.add(this.csm); this.csm.rotation.x = Math.PI; this.csm.position.y = 10.95; g.add(l, c); this.set.add(g); return { g, l, c }; }
   /** little puffs of the steering jets */

@@ -1,5 +1,6 @@
 // Standing on another world: the right ground, sky, light and gravity for every planet and moon.
 import * as T from 'three';
+import { away, here } from './input.js';
 import { grade, view, tex, url, model, clock, NOISE, shared } from './gl.js';
 import { Cine } from './cine.js';
 import { Land, Prints } from './land.js';
@@ -28,28 +29,28 @@ export const SITE = {
   mars: rock('#8a5236', '#c17c52', '#d9a679', { crater: .35, hills: 1.8, far: 95, peak: 1.3, dune: .22, rocks: 1.7, sky: { top: '#94694c', side: '#dfb58c', glow: '#cfe0f0', cloud: .12, cc: '#e9cfae', disc: .8, k: .9 }, haze: '#d0a077', hazeD: 1 / 620, sunK: 4.6, sunCol: '#fff4e8', sunSize: .35, fill: 1.0, fillC: ['#f3d9bf', '#96664a'], fx: 'mars', line: 's_mars', more: 's_mars2' }),
   ceres: rock('#5d5b58', '#8d8b87', '#e4e8ec', { crater: .9, hills: 1.8, far: 40, patch: .5, sunSize: .2, line: 's_any' }),
   pluto: rock('#c3b09c', '#f3ece1', '#8d5b46', { crater: .15, hills: 1.8, far: 230, peak: 2.3, rocks: .7, patch: .55, sky: { top: '#010206', side: '#5f93d8', glow: '#8fb8e8', cloud: 0, disc: 0, band: 12, k: 1 }, body: ['charon', 5.4, -0.09, 0.22], sunSize: .05, sunK: 6, sunCol: '#eef4ff', line: 's_pluto', stars: 1 }),
-  phobos: rock('#665a4e', '#978676', '#ae9d8b', { crater: 1, hills: 3.4, far: 14, body: ['mars', 42, 0.03, 0.18], line: 's_phobos', sunSize: .35 }),
-  deimos: rock('#74695d', '#a4968a', '#b8ab9c', { crater: .5, hills: 3, far: 10, body: ['mars', 17, -0.04, 0.2], line: 's_deimos', sunSize: .35 }),
-  io: rock('#c39c36', '#ecd05c', '#f7efc6', { crater: 0, hills: 1.5, far: 120, peak: 2, patch: .75, body: ['jupiter', 19.5, -0.04, 0.2], fx: 'io', line: 's_io', sunSize: .1 }),
-  europa: rock('#c4bcb2', '#f1f4f5', '#a06f55', { crater: .08, hills: 1.2, far: 12, crack: 1.1, gloss: .5, patch: .25, rocks: .6, body: ['jupiter', 12, -0.07, 0.21], fx: 'europa', line: 's_europa', sunSize: .1 }),
-  ganymede: rock('#5a524a', '#9b9287', '#d3d0ca', { crater: .7, hills: 2, far: 50, body: ['jupiter', 9, -0.07, 0.21], line: 's_jup', sunSize: .1 }),
+  phobos: rock('#665a4e', '#978676', '#ae9d8b', { crater: 1, hills: 3.4, far: 14, body: ['mars', 42, -0.07, 0.18], line: 's_phobos', sunSize: .35 }),
+  deimos: rock('#74695d', '#a4968a', '#b8ab9c', { crater: .5, hills: 3, far: 10, body: ['mars', 17, -0.225, 0.2], line: 's_deimos', sunSize: .35 }),
+  io: rock('#c39c36', '#ecd05c', '#f7efc6', { crater: 0, hills: 1.5, far: 120, peak: 2, patch: .75, body: ['jupiter', 19.5, -0.225, 0.2], fx: 'io', line: 's_io', sunSize: .1 }),
+  europa: rock('#c4bcb2', '#f1f4f5', '#a06f55', { crater: .08, hills: 1.2, far: 12, crack: 1.1, gloss: .5, patch: .25, rocks: .6, body: ['jupiter', 12, -0.205, 0.21], fx: 'europa', line: 's_europa', sunSize: .1 }),
+  ganymede: rock('#5a524a', '#9b9287', '#d3d0ca', { crater: .7, hills: 2, far: 50, body: ['jupiter', 9, -0.18, 0.21], line: 's_jup', sunSize: .1 }),
   callisto: rock('#4d453d', '#7d7266', '#d6d0c6', { crater: 1, hills: 1.8, far: 45, patch: .6, body: ['jupiter', 6.5, -0.09, 0.22], line: 's_jup', sunSize: .1 }),
-  mimas: rock('#8c8f93', '#c6c9cc', '#e3e6e8', { crater: 1, hills: 2.4, far: 70, body: ['saturn', 36, 0.03, 0.18], line: 's_sat', sunSize: .06 }),
-  enceladus: rock('#bfd2de', '#f4f9fc', '#a3cde4', { crater: .15, hills: 1.8, far: 30, crack: .8, gloss: .3, rocks: .6, body: ['saturn', 29, 0.03, 0.18], fx: 'enceladus', line: 's_enceladus', sunSize: .06 }),
-  tethys: rock('#a5a6a8', '#e2e3e3', '#c9c5bc', { crater: .85, hills: 2, far: 90, body: ['saturn', 23, -0.04, 0.2], line: 's_sat', sunSize: .06 }),
-  dione: rock('#999999', '#d9d9d8', '#f7f8f9', { crater: .7, hills: 2, far: 130, peak: 1.2, body: ['saturn', 18, -0.04, 0.2], line: 's_sat', sunSize: .06 }),
-  rhea: rock('#97958f', '#d3d1cd', '#ebeae8', { crater: .95, hills: 2, far: 50, body: ['saturn', 13, -0.07, 0.21], line: 's_sat', sunSize: .06 }),
+  mimas: rock('#8c8f93', '#c6c9cc', '#e3e6e8', { crater: 1, hills: 2.4, far: 70, body: ['saturn', 36, -0.135, 0.18], line: 's_sat', sunSize: .06 }),
+  enceladus: rock('#bfd2de', '#f4f9fc', '#a3cde4', { crater: .15, hills: 1.8, far: 30, crack: .8, gloss: .3, rocks: .6, body: ['saturn', 29, -0.195, 0.18], fx: 'enceladus', line: 's_enceladus', sunSize: .06 }),
+  tethys: rock('#a5a6a8', '#e2e3e3', '#c9c5bc', { crater: .85, hills: 2, far: 90, body: ['saturn', 23, -0.225, 0.2], line: 's_sat', sunSize: .06 }),
+  dione: rock('#999999', '#d9d9d8', '#f7f8f9', { crater: .7, hills: 2, far: 130, peak: 1.2, body: ['saturn', 18, -0.225, 0.2], line: 's_sat', sunSize: .06 }),
+  rhea: rock('#97958f', '#d3d1cd', '#ebeae8', { crater: .95, hills: 2, far: 50, body: ['saturn', 13, -0.225, 0.21], line: 's_sat', sunSize: .06 }),
   titan: rock('#7d5c36', '#b48a58', '#c69c66', { crater: 0, hills: 1.2, far: 46, rocks: 1.3, patch: .4, lake: [-34, -58, 46, 1.6], sky: { top: '#9c6420', side: '#e2a548', glow: '#ffd07a', cloud: .5, cc: '#efb562', disc: 0, k: .95 }, haze: '#cf9440', hazeD: 1 / 210, sunK: 2, sunCol: '#fff0d6', fill: 2.6, fillC: ['#ffeccd', '#a5835a'], fx: 'titan', line: 's_titan' }),
   hyperion: rock('#77654f', '#b7a288', '#57483a', { crater: 1.25, hills: 4, far: 22, patch: .5, body: ['saturn', 4.5, -0.09, 0.22], line: 's_any', sunSize: .06 }),
   iapetus: rock('#2c2520', '#54473c', '#f1ede4', { crater: .9, hills: 2.2, far: 160, peak: 1.4, patch: .95, body: ['saturn', 4.2, -0.09, 0.22], line: 's_iapetus', sunSize: .06 }),
   phoebe: rock('#454240', '#75716d', '#b4b2ae', { crater: 1.1, hills: 3.4, far: 20, body: ['saturn', 2.6, -0.09, 0.22], line: 's_any', sunSize: .06 }),
-  miranda: rock('#7f8285', '#b9bcbf', '#dadcde', { crater: .5, hills: 2, far: 420, peak: 1.0, body: ['uranus', 22, -0.04, 0.2], line: 's_miranda', sunSize: .04, sunK: 6 }),
-  ariel: rock('#898b8e', '#cccED0'.toLowerCase(), '#e6e8ea', { crater: .5, hills: 2, far: 110, body: ['uranus', 15, -0.07, 0.21], line: 's_ura', sunSize: .04, sunK: 6 }),
-  umbriel: rock('#4d4e52', '#7b7e82', '#acaeb2', { crater: .95, hills: 2, far: 50, body: ['uranus', 11, -0.07, 0.21], line: 's_ura', sunSize: .04, sunK: 7 }),
-  titania: rock('#6f6a66', '#aaa59f', '#cac6c0', { crater: .7, hills: 2, far: 120, body: ['uranus', 8.5, -0.09, 0.22], line: 's_ura', sunSize: .04, sunK: 6.4 }),
+  miranda: rock('#7f8285', '#b9bcbf', '#dadcde', { crater: .5, hills: 2, far: 170, peak: 1.0, body: ['uranus', 22, -0.225, 0.26], line: 's_miranda', sunSize: .04, sunK: 6 }),
+  ariel: rock('#898b8e', '#cccED0'.toLowerCase(), '#e6e8ea', { crater: .5, hills: 2, far: 110, body: ['uranus', 15, -0.225, 0.21], line: 's_ura', sunSize: .04, sunK: 6 }),
+  umbriel: rock('#4d4e52', '#7b7e82', '#acaeb2', { crater: .95, hills: 2, far: 50, body: ['uranus', 11, -0.205, 0.21], line: 's_ura', sunSize: .04, sunK: 7 }),
+  titania: rock('#6f6a66', '#aaa59f', '#cac6c0', { crater: .7, hills: 2, far: 120, body: ['uranus', 8.5, -0.18, 0.22], line: 's_ura', sunSize: .04, sunK: 6.4 }),
   oberon: rock('#625a55', '#988f88', '#bdb7af', { crater: .95, hills: 2, far: 80, body: ['uranus', 7, -0.09, 0.22], line: 's_ura', sunSize: .04, sunK: 6.4 }),
-  proteus: rock('#4e4b48', '#7b7773', '#94908b', { crater: 1.1, hills: 3.6, far: 24, body: ['neptune', 24, -0.04, 0.2], line: 's_nep', sunSize: .03, sunK: 7 }),
-  triton: rock('#b8978a', '#eedfd8', '#cf968c', { crater: .05, hills: 1.8, far: 26, crack: .6, patch: .5, rocks: .5, sky: { top: '#010206', side: '#40609a', glow: '#7ea6d8', cloud: 0, disc: 0, band: 14, k: .9 }, body: ['neptune', 10, -0.07, 0.21], fx: 'triton', line: 's_triton', sunSize: .03, sunK: 6, stars: 1 }),
+  proteus: rock('#4e4b48', '#7b7773', '#94908b', { crater: 1.1, hills: 3.6, far: 24, body: ['neptune', 24, -0.225, 0.2], line: 's_nep', sunSize: .03, sunK: 7 }),
+  triton: rock('#b8978a', '#eedfd8', '#cf968c', { crater: .05, hills: 1.8, far: 26, crack: .6, patch: .5, rocks: .5, sky: { top: '#010206', side: '#40609a', glow: '#7ea6d8', cloud: 0, disc: 0, band: 14, k: .9 }, body: ['neptune', 10, -0.205, 0.21], fx: 'triton', line: 's_triton', sunSize: .03, sunK: 6, stars: 1 }),
   nereid: rock('#68686a', '#9b9b9d', '#bababc', { crater: 1, hills: 3, far: 20, body: ['neptune', 3, -0.09, 0.22], line: 's_any', sunSize: .03 }),
   charon: rock('#716c67', '#a7a29c', '#7c4b3b', { crater: .6, hills: 2, far: 170, peak: 1.4, patch: .45, body: ['pluto', 7.5, -0.09, 0.22], line: 's_charon', sunSize: .05, sunK: 6, stars: 1 }),
 };
@@ -73,7 +74,7 @@ export default class Surface extends Cine {
     if (from === 'launch') this.run(() => this.landing()); else this.run(() => this.arrive());
   }
   /** a planet or moon in this sky, lit by the same Sun */
-  hang(id, deg, az, el, sun) { const R = 100, d = R / Math.tan(deg * Math.PI / 360), w = new World({ ...byId[id], r: 1 }, { sunPos: { value: sun.clone().multiplyScalar(1e6) }, r: R }); const p = this.bodyP = new V3(Math.sin(az), Math.tan(el), -Math.cos(az)).normalize().multiplyScalar(d); w.group.position.copy(p); this.scene.add(w.group); w.rate *= .25; w.detail(deg > 8); if (!(deg > 8)) w.mid(); if (id === 'saturn') { // from its big moons the rings look like a thin line
+  hang(id, deg, az, el, sun) { const R = 100, d = R / Math.tan(deg * Math.PI / 360), w = new World({ ...byId[id], r: 1 }, { sunPos: { value: sun.clone().multiplyScalar(1e6) }, r: R }); const p = this.bodyP = new V3(Math.sin(az), Math.tan(el), -Math.cos(az)).normalize().multiplyScalar(d); w.group.position.copy(p); this.scene.add(w.group); if (w.u.aurora) w.u.aurora.value = -.14; w.rate *= .25; w.detail(deg > 8); if (!(deg > 8)) w.mid(); if (id === 'saturn') { // from its big moons the rings look like a thin line
       const thin = !['iapetus', 'phoebe', 'hyperion'].includes(this.id), up = p.clone().normalize(), side = new V3().crossVectors(new V3(0, 1, 0), up).normalize(), pole = new V3().crossVectors(up, side).normalize().applyAxisAngle(up, .42).applyAxisAngle(side, thin ? .035 : .30); w.tilt.quaternion.setFromUnitVectors(new V3(0, 1, 0), pole); } else if (id === 'jupiter') w.tilt.rotation.set(.03, 0, .35); this.body = w; }
   async park(ship, from) {
     const cfg = (typeof ship === 'object' && ship) || prefs.rocket || { stages: ['#e8364a'], nose: { type: 0, color: '#2f7bff' }, fins: '#ffbf2e', n: 0 }; let o, base = .92; if (ship === 'saturn') { o = await C.ship('lm'); base = -.06; } else if (ship === 'vostok') { o = new T.Group(); const v = C.vostokShip(), l = C.kidLegs('#c9ccd2'); v.position.y = 3.05; l.scale.setScalar(.62); l.position.y = .1; l.userData.open(1); o.add(v, l); o.userData = { fire: p => v.userData.fire(p), legs: l }; base = .5; } else { o = ownShip(cfg); o.userData.legs.userData.open(1); if (from !== 'launch') { } }
@@ -93,7 +94,7 @@ export default class Surface extends Cine {
   }
   d0() { return Math.max(7.6, 6.4 / Math.min(1, view.aspect / 1.35)); }
   /** now he can wander about */
-  play() { this.free = true; ui.show('home', 'act'); ui.right(btn('hop', icon('hop'), 'Jump!') + (this.flag ? '' : btn('flagb', icon('flag'), 'Put up the flag'))); this.rig.fly({ dist: this.d0(), yaw: .34, pitch: -.05, time: 1.8, hop: 0 }); this.run(async () => { await this.wait(.5); await this.say('sh_hop'); this.pointHero(); }); }
+  play() { this.free = true; here(); ui.show('home', 'act'); ui.right(btn('hop', icon('hop'), 'Jump!') + (this.flag ? '' : btn('flagb', icon('flag'), 'Put up the flag'))); this.rig.fly({ dist: this.d0(), yaw: .34, pitch: -.05, time: 1.8, hop: 0 }); this.run(async () => { await this.wait(.5); await this.say('sh_hop'); this.pointHero(); }); }
   pointHero() { tmp.copy(this.w.pos); tmp.y += 1.1; tmp.project(this.ncam); if (Math.abs(tmp.x) < .95) ui.hand('tap', (tmp.x * .5 + .5) * innerWidth, (.5 - tmp.y * .5) * innerHeight); }
   // ---- playing ----
   down(p) { super.down(p); this.idle = 0; ui.nohand(); }
@@ -119,7 +120,7 @@ export default class Surface extends Cine {
   update(dt) {
     super.update(dt); const w = this.w; if (!w) return; w.update(dt); if (this.gw && this.gh?.group.visible) this.gw.update(dt); if (this.free) { const e = this.eye3, hi = w.up; tmp.copy(w.pos); tmp.y = w.y + this.look + hi * .46; e.lerp(tmp, 1 - Math.exp(-dt * 5)); if (hi > .9 && !this.rig.fl) { this.zz ||= this.rig.tdist; this.rig.tdist = Math.max(this.zz, Math.min(68, this.zz + hi * 1.15)); } else if (this.zz && hi < .5) { this.rig.tdist = this.zz; this.zz = 0; } this.focus.set(w.x, w.y, w.z); if (w.st) this.still = 0; else if ((this.still = (this.still || 0) + dt) > .9 && this.still < 1.2 && !this.busyF) w.ty = this.rig.yaw; }
     if (this.rt > 0) { this.rt -= dt * 1.4; this.ring.material.opacity = Math.max(0, this.rt); this.ring.scale.setScalar(1.5 - this.rt * .6); } this.under(); this.grains.update(dt); this.smoke.update(dt, this.ncam); this.body?.update(dt); if (this.fxOn) FXC[this.s.fx]?.update?.(this, dt);
-    if (this.free && !voice.now) { this.idle += dt; if (this.idle > 13) { this.idle = 0; const i = this.hints++ % 3; if (i === 0) this.run(async () => { await this.say('sh_walk'); const h = innerHeight; ui.hand('tap', innerWidth * .66, h * .78); await this.wait(1.6); }); else if (i === 1 && !this.flag) this.run(async () => { await this.say('sh_flag'); ui.handAt('#flagb'); await this.wait(1.6); }); else this.run(async () => { await this.say('sh_hop'); this.pointHero(); await this.wait(1.6); }); } }
+    if (this.free && !voice.now && !away()) { this.idle += dt; if (this.idle > 13) { this.idle = 0; const i = this.hints++ % 3; if (i === 0) this.run(async () => { await this.say('sh_walk'); const h = innerHeight; ui.hand('tap', innerWidth * .66, h * .78); await this.wait(1.6); }); else if (i === 1 && !this.flag) this.run(async () => { await this.say('sh_flag'); ui.handAt('#flagb'); await this.wait(1.6); }); else this.run(async () => { await this.say('sh_hop'); this.pointHero(); await this.wait(1.6); }); } }
   }
   /** never let the camera sink into the hills */
   after() { const c = this.ncam, y = this.land?.height(c.position.x, c.position.z); if (y !== undefined && c.position.y < y + .35) { c.position.y = y + .35; c.lookAt(this.rig.target); c.updateMatrixWorld(); } }

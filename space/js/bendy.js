@@ -1,5 +1,6 @@
 // Bendy space: a glowing stretchy sheet. Heavy things make dips, marbles roll in and swirl round.
 import * as T from 'three';
+import { away } from './input.js';
 import { grade, view, NOISE, shared } from './gl.js';
 import { Sheet } from './sheet.js';
 import { World, Sun } from './worlds.js';
@@ -138,7 +139,7 @@ void main(){vec3 N=normalize(vN),V=normalize(vV);float f=pow(1.-max(dot(N,V),0.)
     this.marbles = this.marbles.filter(m => !m.dead); this.draw(dt); sh.update(dt);
     // camera
     const c = this.cam, k = Math.min(1, dt * 2.4); c.p += (c.tp - c.p) * k; c.d += (c.td - c.d) * k; c.y = Math.sin(this.t * .13) * .06; const cp = Math.cos(c.p); this.camera.position.set(Math.sin(c.y) * cp * c.d, Math.sin(c.p) * c.d, Math.cos(c.y) * cp * c.d).add(c.look); this.camera.lookAt(c.look);
-    if (this.idle > 11 && !voice.now && this.alive) { this.idle = -8; this.nudge(); }
+    if (this.idle > 11 && !voice.now && this.alive && !away()) { this.idle = -8; this.nudge(); }
   }
   roll(m, h) {
     if (m.held) { m.life = 75; return; } if (m.y1 > 0) { m.v1 = (m.v1 || 0) + 50 * h; m.y1 -= m.v1 * h; if (m.y1 <= 0) { m.y1 = 0; m.vx = m.wx || 0; m.vz = m.wz || 0; S.pluck(S.note(4 + (Math.random() * 8 | 0)), .06); } return; }
