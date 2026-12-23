@@ -92,10 +92,11 @@ body:not([data-place=home]) #cap{bottom:auto;top:calc(var(--gap)*1.7 + var(--st)
 #ladder button{min-width:clamp(56px,12vmin,100px);height:clamp(56px,12vmin,100px);padding:0 .3em;border-radius:22%;background:var(--cream);color:var(--ink);font-weight:700;font-size:clamp(22px,5vmin,44px);line-height:1;box-shadow:inset 0 -5px 0 rgba(120,90,40,.18);position:relative}
 #ladder button.done{background:#ffe08a}#ladder button.on{outline:5px solid var(--sun);outline-offset:2px}
 #ladder button:active{transform:scale(.92)}
-#title{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4.5vmin;background:radial-gradient(circle at 50% 62%,rgba(20,34,48,.05),rgba(14,24,36,.58));transition:opacity .7s;text-align:center}
-#title.off{opacity:0;pointer-events:none}
+#title{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4.5vmin;background:radial-gradient(circle at 50% 62%,rgba(20,34,48,.05),rgba(14,24,36,.58));transition:opacity .7s;text-align:center;pointer-events:none}
+#title.off{opacity:0}
 #title h1{margin:0;display:flex;align-items:center;gap:.22em;font-size:min(clamp(54px,19vmin,190px),13.5vw);line-height:1;letter-spacing:.03em;text-shadow:0 .03em 0 #b9842a,0 .06em .22em rgba(0,0,0,.55)}
 #title h1 svg{height:.62em;fill:var(--sun);filter:drop-shadow(0 .03em 0 #b9842a) drop-shadow(0 .05em .12em rgba(0,0,0,.45))}
+#title:not(.off) #play{pointer-events:auto}
 #play{--b:clamp(104px,27vmin,230px);background:radial-gradient(circle at 34% 26%,#ffe59a,#f5b321 52%,#c67c06 100%)}
 #play svg.i{width:46%;height:46%;fill:#fff;stroke:#fff;margin-left:8%}
 #play.wait{opacity:.6}

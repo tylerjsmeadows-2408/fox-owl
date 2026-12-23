@@ -51,9 +51,10 @@ export class Home {
   }
   /** a hop: that end of the beam goes up, then down again, and the beam comes to rest level */
   bounce(l) { const k = l === 'ru' ? 1 : -1; guides()[l].hop(); S.boing(150, .22); this.tilt.v -= k * .22; setTimeout(() => { this.tilt.v += k * .62; S.thud(3); }, 330); }
-  /** a touch on Fox: Russian; on Owl: English. On a truck: its horn */
-  down(p) {
-    this.idle = 0; for (const [l, G] of Object.entries(guides())) { if (!G.g.parent) continue; const [x, y1] = this.px(v.copy(G.g.position)), y0 = this.px(v.set(G.g.position.x, G.g.position.y + G.size * 1.15, 0))[1], w = (y1 - y0) * .42; if (Math.abs(p.x - x) > w || p.y < y0 - 12 || p.y > y1 + 22) continue; if (V.voice.lang !== l) $('#' + l).click(); else { this.bounce(l); G.wave(1.2); if (!V.voice.now) V.say('hello'); } return; }
+  /** a touch on Fox: Russian; on Owl: English. On a truck: its horn. On the title nobody speaks yet */
+  down(p, _, title) {
+    this.idle = 0; for (const [l, G] of Object.entries(guides())) { if (!G.g.parent) continue; const [x, y1] = this.px(v.copy(G.g.position)), y0 = this.px(v.set(G.g.position.x, G.g.position.y + G.size * 1.15, 0))[1], w = (y1 - y0) * .42; if (Math.abs(p.x - x) > w || p.y < y0 - 12 || p.y > y1 + 22) continue; if (V.voice.lang !== l) $('#' + l).click(); else { this.bounce(l); G.wave(1.2); if (!title && !V.voice.now) V.say('hello'); } return; }
+    if (title) return;
     for (const [n, q] of Object.entries(this.cars)) { if (!q.root.visible) continue; const [x, y] = this.px(v.set(q.x, 1.2, ROAD)), w = q.len / 2 * innerHeight / 14; if (Math.abs(p.x - x) < w && Math.abs(p.y - y) < innerHeight * .1) { S.horn(q.F.horn || 220, .4); if (q.lamps.length) S.siren(2, .05); if (!V.voice.now) V.say('v_' + n); return; } }
   }
   px(q) { q.project(this.camera); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]; }

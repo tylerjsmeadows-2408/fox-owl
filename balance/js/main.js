@@ -34,7 +34,7 @@ ui.init({
 });
 V.voice.onsay = t => ui.caption(t); V.voice.onend = () => ui.caption('');
 grownups.init({ quality: setQuality, play: (m, a) => { if (!started) begin(); go(m, a); } });
-V.voice.lang = prefs.lang; ui.lang(); ui.show(); await home.build(); home.enter({ quiet: true });
+V.voice.lang = prefs.lang; ui.lang(); ui.show(); await home.build(); home.enter({ quiet: true }); input.target = { down: p => home.down(p, 1, true) };
 
 let last = performance.now();
 function frame(now) {
