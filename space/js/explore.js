@@ -45,7 +45,7 @@ export class Explore {
     if (h.id === s.at) { if (h.id === 'comet') { S.sparkle(7); return; } this.tricks.tap(h.id, p); return; }
     this.goto(h.id);
   }
-  goto(id) { const s = this.solar; if (s.line) { S.chime(S.note(5)); if (id !== 'sun') { ui.show('home', 'tools', 'ribbon', 'name'); ui.name(id, byId[id].col); } this.n++; say(id); return; } if (s.at === id) { this.tricks.tap(id, { x: innerWidth / 2, y: innerHeight * .47 }) || S.chime(); return; } S.chime(S.note(4 + (Object.keys(this.seen).length % 6))); s.visit(id); }
+  goto(id) { const s = this.solar; if (s.line) { S.chime(S.note(5)); if (id !== 'sun') { ui.show('home', 'tools', 'ribbon', 'name'); ui.name(id, byId[id].col); } this.n++; say(id); return; } if (s.at === id) { this.tricks.tap(id, { x: innerWidth / 2, y: innerHeight * .47 }) || S.chime(); return; } S.chime(S.note(4 + (Object.keys(this.seen).length % 6))); try { s.visit(id); } catch (e) { console.error(e); s.at = null; s.home(); } }
   // ---- buttons ----
   press(id) {
     const s = this.solar;

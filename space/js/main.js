@@ -52,7 +52,7 @@ requestAnimationFrame(frame);
 // ---- title ----
 const play = $('#play'); const tick = setInterval(() => { const k = loading.total ? loading.done / loading.total * 100 : 0; play.style.setProperty('--k', k); if (k >= 100) { clearInterval(tick); if (!DEBUG) offline.start(); play.classList.remove('wait'); play.classList.add('pulse'); } }, 120);
 export async function start() {
-  if (started) return; started = true; S.unlock(); S.sparkle(7, 3); $('#title').classList.add('off'); V.useClaude(); await V.ready; setTimeout(V.fetchAll, 4000);
+  if (started) return; started = true; S.unlock(); V.prime(); S.sparkle(7, 3); $('#title').classList.add('off'); V.useClaude(); await V.ready; setTimeout(V.fetchAll, 4000);
   awake();
   input.target = ex; ex.solar.home(3.2); ex.show(); if (document.documentElement.requestFullscreen && matchMedia('(pointer:coarse)').matches) document.documentElement.requestFullscreen().catch(() => {});
   if (await V.say('hello') && await V.say('intro') && !ex.solar.at) { ui.handAt('#ribbon [data-id=earth]'); await V.say('pick'); setTimeout(() => ui.nohand(), 900); }
@@ -66,6 +66,6 @@ function awake() {
   if (!on && lock) { lock.l?.release().catch(() => {}); lock = null; }
 }
 setInterval(awake, 15000); addEventListener('pointerdown', () => { if (!lock) setTimeout(awake, 0); }, true); document.addEventListener('visibilitychange', awake);
-document.addEventListener('visibilitychange', () => { if (document.hidden && V.voice.source !== 'recorded') V.stop(); }); // recorded lines wait and go on where they stopped
+document.addEventListener('visibilitychange', () => { if (document.hidden && !/recorded|player/.test(V.voice.source)) V.stop(); }); // recorded lines wait and go on where they stopped
 window.app = { get cur() { return cur; }, get scene() { return cur; }, go, start, ex, solar: ex.solar, tricks: ex.tricks, view, grade, clock, loading, R, ui, V, places, step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) { clock.value += dt; cur.update(dt); } render(cur.scene, cur.camera, clock.value, cur.over); } };
 import('three').then(T => { window.app.T = T; });

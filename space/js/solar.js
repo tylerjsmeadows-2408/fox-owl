@@ -66,7 +66,7 @@ export class Solar {
   }
   homeView() { const wide = view.aspect; return { dist: 150 * Math.max(1, 1.5 / wide), pitch: .50, lift: .03 }; }
   leave() {
-    const w = this.worlds[this.at]; if (!w) return; w.detail(false);
+    const w = this.worlds[this.at]; if (!w) return; w.detail?.(false);
     const p = w.parent || w; if (p.specks) p.specks.visible = false;
     for (const m of p.moons || []) m.line.visible = false;
     for (const k in this.craft) this.craft[k].want = false;
@@ -75,7 +75,7 @@ export class Solar {
   visit(id, o = {}) {
     const w = this.worlds[id]; if (!w || (this.at === id && !o.again)) return;
     const prev = this.at; this.leave(); this.at = id; this.tspeed = .10; this.rig.drift = 0;
-    w.detail(true); const p = w.parent || w;
+    w.detail?.(true); const p = w.parent || w;
     for (const m of p.moons || []) { m.line.visible = true; m.mid(); }
     if (p.specks) p.specks.visible = true;
     const r = w.r, isSun = id === 'sun', sun = tmp.copy(w.wpos).negate().normalize();

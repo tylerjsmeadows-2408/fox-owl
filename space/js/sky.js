@@ -94,7 +94,7 @@ void main(){float y=vUv.y*2.-1.;float s=n3(vec3(vUv.x*5.-time*.7,y*4.+sd,sd))*.6
     this.ion = mk('#5ea8ff', .055, .0, 2); this.dust = mk('#ffe2b0', .16, .55, 7);
     this.head = new T.Sprite(new T.SpriteMaterial({ map: glowTex(), color: new T.Color(1.1, 1.5, 1.6), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); this.head.scale.setScalar(1.5); this.group.add(this.head);
     this.core = new T.Mesh(new T.IcosahedronGeometry(.10, 2), new T.MeshBasicMaterial({ color: 0xffffff })); this.group.add(this.core);
-    this.def = { id: 'comet', r: .3 }; this.r = .3;
+    this.def = { id: 'comet', r: .3 }; this.r = .3; this.detail = () => {};
   }
   update(dt, k = 1) {
     this.M += dt * .028 * k; const e = .84, a = 62; let E = this.M % 6.2831853; for (let i = 0; i < 7; i++) E -= (E - e * Math.sin(E) - this.M % 6.2831853) / (1 - e * Math.cos(E));
