@@ -183,9 +183,10 @@ export class Solar {
   async setSizes(on) {
     this.sizesOn = on;
     if (on) {
-      const E = .62, k = p => p.km / 6371 * E, gap = .75, list = PLANETS; let x = 0; const R0 = 695700 / 6371 * E; for (const p of list) { const w = this.worlds[p.id], r = k(p), half = p.rings ? r * 2.05 : r; x += half + (p.id === 'mercury' ? 1.6 : gap + (r > 1 ? .5 : 0)); w.slot = { p: new V3(x, 0, 0), s: r / w.r }; x += half; }
-      const width = x; this.lineW = width; const mid = new V3(width / 2 - 1.2, 0, 0); this.lineS = R0 / SUN.r; this.rig.drift = 0;
-      this.rig.fly({ focus: () => mid, yaw: 0, pitch: .06, dist: (width / 2 + 2.6) / (Math.tan(this.camera.fov * Math.PI / 360) * view.aspect), time: 3.2, hop: .1, min: 3, max: 80, lift: 0 });
+      const E = .62, k = p => p.km / 6371 * E, gap = .75, list = PLANETS; let x = 0; const R0 = 695700 / 6371 * E; for (const p of list) { const w = this.worlds[p.id], r = k(p), half = p.id === 'saturn' ? r * 2.3 : p.rings ? r * 2.05 : r; x += half + (p.id === 'mercury' ? 1.6 : gap + (r > 1 ? .5 : 0)); w.slot = { p: new V3(x, 0, 0), s: r / w.r }; x += half; }
+      const width = x; this.lineW = width; const VW = (width + .3) / .80, mid = new V3(VW * .39, 0, 0); // the Sun's edge at the left, Pluto just clear of the buttons at the right
+      this.lineS = R0 / SUN.r; this.rig.drift = 0;
+      this.rig.fly({ focus: () => mid, yaw: 0, pitch: .06, dist: VW / 2 / (Math.tan(this.camera.fov * Math.PI / 360) * view.aspect), time: 3.2, hop: .1, min: 3, max: 80, lift: 0 });
       await this.ramp('line', 1, 3);
     } else { const v = this.homeView(); this.rig.drift = .018; this.rig.fly({ focus: () => this.origin, dist: v.dist, pitch: v.pitch, yaw: .55, time: 2.8, hop: 0, min: 10, max: 330, lift: v.lift }); await this.ramp('line', 0, 2.4); for (const p of PLANETS) this.worlds[p.id].slot = null; }
   }

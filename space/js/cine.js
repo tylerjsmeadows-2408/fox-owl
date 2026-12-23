@@ -20,7 +20,7 @@ export class Cine {
   }
   /** light and shadows for something about this big (metres) */
   light(size, sun = this.sun, o = {}) { this.sun.copy(sun).normalize(); this.key.position.copy(this.sun).multiplyScalar(size * 2.4).add(this.focus); this.key.target.position.copy(this.focus); const c = this.key.shadow.camera; Object.assign(c, { left: -size, right: size, top: size, bottom: -size, near: size * .2, far: size * 5 }); c.updateProjectionMatrix(); this.key.shadow.normalBias = size * .0009; this.lsize = size; if (o.k) this.key.intensity = o.k; if (o.col) this.key.color.set(o.col); this.near.environment?.dispose?.(); this.near.environment = makeEnv({ sun: this.sun, ...(o.env || {}) }); this.near.environmentIntensity = o.ei ?? .8; }
-  enter() { this.alive = true; Object.assign(grade, { exposure: 1.2, bloom: .42, tone: 1, vignette: .24, sat: 1.06, flash: 0 }); grade.tint.set(1, 1, 1); S.mood(.3); ui.show('home', 'act'); this.idle = 0; }
+  enter() { this.alive = true; R.shadowMap.enabled = true; Object.assign(grade, { exposure: 1.2, bloom: .42, tone: 1, vignette: .24, sat: 1.06, flash: 0 }); grade.tint.set(1, 1, 1); S.mood(.3); ui.show('home', 'act'); this.idle = 0; }
   exit() { this.alive = false; this.tok++; stop(); ui.nohand(); ui.act(''); ui.uncount(); this.noise?.stop(); this.noise = null; for (const w of this.waits || []) w.no(new Halt()); this.waits = []; R.shadowMap.enabled = false; }
   dispose() { this.near.environment?.dispose?.(); clearScene(this.near); this.globe?.dispose(); clearScene(this.scene); }
   // ---- telling a story ----

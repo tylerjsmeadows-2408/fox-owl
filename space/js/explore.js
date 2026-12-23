@@ -52,7 +52,7 @@ export class Explore {
     else if (id === 'countBtn') this.countMoons();
     else if (id === 't_glasses') { const on = !s.glasses; this.clearViews('x', 'glasses'); s.setGlasses(on); ui.toggle('t_glasses', on); this.n++; if (on) { S.sparkle(8, 3); say(['glasses', 'glasses2']); } else stop(); }
     else if (id === 't_far') { const on = !s.farOn; this.clearViews('x', 'far'); s.setFar(on); ui.toggle('t_far', on); this.n++; if (on) { S.whoosh(4, .2); say(['far', 'far2']); } else say('near'); }
-    else if (id === 't_sizes') { const on = !s.sizesOn; this.clearViews('x', 'sizes'); s.setSizes(on); ui.toggle('t_sizes', on); this.n++; S.whoosh(1.6, .2); if (on) say('sizes'); else { ui.name(null); stop(); this.show(); } }
+    else if (id === 't_sizes') { const on = !s.sizesOn; this.clearViews('x', 'sizes'); s.setSizes(on); ui.toggle('t_sizes', on); this.n++; S.whoosh(1.6, .2); if (on) { ui.show('home', 'tools', 'ribbon', 'name'); say('sizes'); } else { ui.name(null); stop(); this.show(); } }
     else if (id === 't_fast') { s.boost = s.boost > 1 ? 1 : 5; ui.toggle('t_fast', s.boost > 1); this.n++; S.whoosh(.8, .2, s.boost > 1); if (s.boost > 1) say('fast'); else stop(); }
   }
   clearViews(id, keep) { const s = this.solar; if (s.glasses && keep !== 'glasses' && (id === 'x' || id === undefined || !id)) { s.setGlasses(false); ui.toggle('t_glasses', false); } if (s.farOn && keep !== 'far' && (id === 'x' || !id)) { s.setFar(false); ui.toggle('t_far', false); } if (s.sizesOn && keep !== 'sizes') { s.setSizes(false); ui.toggle('t_sizes', false); } if (s.boost > 1 && id && id !== 'x') { s.boost = 1; ui.toggle('t_fast', false); } }

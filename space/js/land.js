@@ -45,7 +45,7 @@ vec3 h32(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yx
 vec3 pits(vec2 p,float L,float dens){vec2 q=p/L,b=floor(q-.5);vec3 t=vec3(0.);for(int i=0;i<4;i++){vec2 c=b+vec2(float(i&1),float(i>>1));vec3 h=h32(c+L*7.);if(h.z>dens)continue;vec2 w=q-(c+.5+(h.xy-.5)*.7);float R=.10+.30*h.x*h.y;float s=length(w)/R;if(s<1.9){float e=(s-1.)/.30,k=(s<1.?3.2*s*(1.-s*s):0.)-e*exp(-e*e)*1.15;t.xy+=normalize(w+1e-5)*k*(.55+.45*h.x);t.z+=s<1.?-(1.-s*s)*(1.-s*s):.30*exp(-e*e);}}return t;}
 \n` + s.fragmentShader.replace('#include <color_fragment>', `emi=vec3(0.);wetK=0.;vec3 P=vL;float fw=sqrt(length(dFdx(P))*length(dFdy(P)))*.8+1e-4,far=length(P.xz);
 #define F(L) (1.-smoothstep(L*.12,L*.55,fw))
-vec3 Q=${rock ? 'P*1.7+7.' : 'vec3(P.xz,0.)'};float a=n3(Q/61.+2.),b=n3(Q/17.+5.),c=mix(.5,n3(Q/4.3+1.),F(4.3)),d=mix(.5,n3(Q/1.1+8.),F(1.1)),e=mix(.5,n3(Q/.27),F(.27)),f=mix(.5,n3(Q/.07),F(.07));
+vec3 Q=${rock ? 'P*1.7+7.' : `vec3(P.xz+vec2(${(o.seed * 37.7 % 419).toFixed(1)},${(o.seed * 91.3 % 383).toFixed(1)}),0.)`};float a=n3(Q/61.+2.),b=n3(Q/17.+5.),c=mix(.5,n3(Q/4.3+1.),F(4.3)),d=mix(.5,n3(Q/1.1+8.),F(1.1)),e=mix(.5,n3(Q/.27),F(.27)),f=mix(.5,n3(Q/.07),F(.07));
 float t=a*.34+b*.28+c*.22+d*.16;vec3 col=mix(c1,c2,smoothstep(.30,.70,t));col=mix(col,c3,smoothstep(.56,.70,n3(Q/37.+21.)*.6+b*.4)*${(o.patch).toFixed(2)});col*=.92+.16*(c-.5)+.16*(e-.5)+.16*(d-.5)+.20*(f-.5);
 vec3 pt=vec3(0.);${!rock && o.crater > 0 ? `float dn=${Math.min(1, .35 + o.crater * .6).toFixed(2)};pt=pits(P.xz,5.7,dn)*F(2.6)*.8+pits(P.xz+31.,1.9,dn)*F(.9)*.75+pits(P.xz+77.,.62,dn)*F(.3)*.6;pt*=mix(1.,.35,smoothstep(90.,420.,far));col*=1.+pt.z*.10;` : ''}
 ${o.fx || ''}
