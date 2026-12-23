@@ -1,0 +1,25 @@
+// The grown-ups' panel (held gear button) and saved settings.
+import { voice } from './voice.js';
+import { setSound, setMusic, sound } from './sound.js';
+import { ui } from './ui.js';
+const KEY = 'fox-owl-space-v1';
+export const prefs = { lang: 'ru', sound: true, music: true, captions: true, low: false, done: {} };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} };
+const $ = s => document.querySelector(s);
+const row = (id, label, on) => `<div class="row"><span>${label}</span><button class="sw" id="${id}" aria-pressed="${on}" aria-label="${label}"></button></div>`;
+export const grownups = {
+  init(h) { this.h = h; sound.on = prefs.sound; sound.music = prefs.music; ui.captions = prefs.captions; if (prefs.low) h.quality('low'); },
+  open() {
+    const g = $('#grown'); g.hidden = false;
+    g.innerHTML = `<div class="card"><button class="x" id="gx" aria-label="Close">✕</button><h2>For grown-ups</h2>
+<p>Tap a planet to fly there, then touch it: each world reacts the way it really behaves. The four big pictures on the left are the rocket builder, Yuri’s flight, Apollo 11 and Bendy space. Yuri is Russian, Neil is English.</p>
+${row('g_sound', 'Sound and voice', prefs.sound)}${row('g_music', 'Background music', prefs.music)}${row('g_cap', 'Show the words that are spoken', prefs.captions)}${row('g_low', 'Simpler graphics (for a slow or warm tablet)', prefs.low)}
+<h3>What is real and what is squeezed</h3><p>Planet surfaces are real maps from space missions. Orbits, tilts, directions of spin and today’s positions are real. Distances are squeezed so everything fits on the screen, and small worlds are drawn larger; the two buttons on the right show the true distances and true sizes. Time runs faster than in life.</p>
+<div id="credits"></div></div>`;
+    $('#gx').onclick = () => { g.hidden = true; };
+    const sw = (id, k, f) => { $('#' + id).onclick = e => { prefs[k] = !prefs[k]; e.currentTarget.setAttribute('aria-pressed', prefs[k]); save(); f(prefs[k]); }; };
+    sw('g_sound', 'sound', setSound); sw('g_music', 'music', setMusic); sw('g_cap', 'captions', v => { ui.captions = v; if (!v) ui.caption(''); }); sw('g_low', 'low', v => this.h.quality(v ? 'low' : 'auto'));
+    import('./credits.js').then(m => { const c = $('#credits'); if (c) c.innerHTML = m.default; });
+  },
+};

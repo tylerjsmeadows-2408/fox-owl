@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Космос</title>
+<meta name="claude:search" content="A visual, touch-driven trip around the solar system for a young child, in Russian and English. Every planet and 25 mapped moons react to touch, a bendy sheet shows how gravity works, and there are rockets to build, Yuri Gagarin's Vostok 1 flight and the Apollo 11 Moon landing.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#02030a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="ui"></div>
+<div id="title"><h1>КОСМОС</h1><button class="r wait" id="play" aria-label="Play"><span class="ld"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.500v15l13-7.500z"/></svg></button></div>
+<div id="grown" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
