@@ -13,6 +13,6 @@ Small-moon and asteroid tidying: ${a('https://www.npmjs.com/package/@johnmorrisd
 Milky Way: ${a('http://home.arcor-online.de/axel.mellinger/', 'Axel Mellinger')}, University of Potsdam, modified with permission. Stars: ${a('https://github.com/ofrohn/d3-celestial', 'd3-celestial')} (BSD-3).<br>
 <b>Spacecraft.</b> Lunar Module, Apollo ship, Space Station, Voyager, Cassini, Juno, New Horizons and Viking: ${a('https://science.nasa.gov/3d-resources/', 'NASA 3D Resources')}, some through ${a('https://www.npmjs.com/package/@johnmorrisdotca/uchusen-rockets', 'uchusen-rockets')} (MIT). The real Apollo 11 capsule Columbia: a 3D scan by the ${a('https://3d.si.edu/', 'Smithsonian')} National Air and Space Museum (CC0).<br>
 <b>Letters.</b> Andika by SIL International (OFL). <b>3D engine.</b> ${a('https://threejs.org/', 'three.js')} (MIT).<br>
-<!--voice--><br>
+<b>Voices.</b> Computer voices, not recordings of the real people. Russian: ${a('https://github.com/snakers4/silero-models', 'Silero')}, ${a('https://creativecommons.org/licenses/by-nc-sa/4.0/', 'CC BY-NC-SA 4.0')}, so this app may not be sold. English: ${a('https://huggingface.co/hexgrad/Kokoro-82M', 'Kokoro-82M')} by hexgrad (Apache 2.0).<br>
 NASA, USGS and the Smithsonian did not make or approve this.
 </small></p>`;

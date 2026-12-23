@@ -1,5 +1,5 @@
 // The grown-ups' panel (held gear button) and saved settings.
-import { voice } from './voice.js';
+import { voice, stop } from './voice.js';
 import { setSound, setMusic, sound } from './sound.js';
 import { ui } from './ui.js';
 const KEY = 'fox-owl-space-v1';
@@ -19,7 +19,7 @@ ${row('g_sound', 'Sound and voice', prefs.sound)}${row('g_music', 'Background mu
 <div id="credits"></div></div>`;
     $('#gx').onclick = () => { g.hidden = true; };
     const sw = (id, k, f) => { $('#' + id).onclick = e => { prefs[k] = !prefs[k]; e.currentTarget.setAttribute('aria-pressed', prefs[k]); save(); f(prefs[k]); }; };
-    sw('g_sound', 'sound', setSound); sw('g_music', 'music', setMusic); sw('g_cap', 'captions', v => { ui.captions = v; if (!v) ui.caption(''); }); sw('g_low', 'low', v => this.h.quality(v ? 'low' : 'auto'));
+    sw('g_sound', 'sound', v => { setSound(v); if (!v) stop(); }); sw('g_music', 'music', setMusic); sw('g_cap', 'captions', v => { ui.captions = v; if (!v) ui.caption(''); }); sw('g_low', 'low', v => this.h.quality(v ? 'low' : 'auto'));
     offline.show(); import('./credits.js').then(m => { const c = $('#credits'); if (c) c.innerHTML = m.default; });
   },
 };

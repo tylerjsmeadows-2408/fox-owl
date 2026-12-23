@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Record the storyteller for every line in js/lines.js and pack it into space/voice/.
+
+    pip install torch kokoro "misaki[en]" soundfile scipy pyloudnorm     (Python 3.10-3.12, plus node and ffmpeg)
+    python make-voice.py MODELS              records only what is missing or changed, then packs
+    python make-voice.py MODELS --only a,b   records these lines again
+
+MODELS is a folder with
+    v5_6_ru.pt                                  https://models.silero.ai/models/tts/ru/      (CC BY-NC-SA 4.0: not for sale)
+    kokoro-v1_0.pth  config.json  voices/*.pt   https://huggingface.co/hexgrad/Kokoro-82M    (Apache 2.0)
+Recordings are kept in MODELS/out, so a later run is quick. Afterwards run  node make-sw.mjs  to refresh the offline list.
+"""
+import concurrent.futures as cf, glob, json, os, re, subprocess, sys, warnings
+import numpy as np, scipy.signal as ss, soundfile as sf
+warnings.filterwarnings('ignore')
+HERE = os.path.dirname(os.path.abspath(__file__)); SPACE = os.path.dirname(HERE); VOICE = SPACE + '/voice'
+
+# ---- how to say it -------------------------------------------------------------------------------------------------
+# Russian stress the automatic marks get wrong; '+' goes before the stressed vowel. By word, then by line.
+RU_WORDS = {'Фобосе': 'Ф+обосе', 'Олдрин': '+Олдрин', 'Гиперион': 'Гипери+он', 'внучка': 'вн+учка', 'Ио': 'И+о', 'Мимас': 'М+имас', 'Тефия': 'Т+ефия', 'Каллисто': 'Калл+исто', 'Оберон': 'Обер+он', 'Протей': 'Прот+ей', 'Харон': 'Хар+он', 'Хароне': 'Хар+оне', 'Умбриэль': 'Умбри+эль', 'Ариэль': 'Ари+эль'}
+RU_LINES = {'h_stir': [('облака', 'облак+а')], 's_flag': [('стоит', 'сто+ит')], 's_venus2': [('жару', 'жар+у')], 'saturn': [('кольца', 'к+ольца')], 's_sat': [('кольца', 'к+ольца')], 'a_mike2': [('Луны', 'Лун+ы')]}
+# English names by sound (misaki phonemes)
+EN_WORDS = {'Io': 'ˈIO', 'Iapetus': 'IˈæpəTəs', 'Tethys': 'tˈiθəs', 'Triton': 'tɹˈItᵊn', 'Titania': 'tətˈAniə', 'Venera': 'vənˈɛɹə'}
+# the storyteller speaks everything except what people say themselves on the flights
+TELLER = {'ru': 'kseniya', 'en': 'af_heart'}
+PEOPLE = {'ru': {'go': 'aidar', 'v_go': 'aidar', 'v_see': 'aidar', 'v_ours': 'aidar', **dict.fromkeys(['v_k1', 'v_k2', 'v_k3', 'a_landed', 'a_step', 'a_wings'], 'eugene')},
+          'en': {**dict.fromkeys(['v_see', 'v_go', 'v_ours'], 'am_fenrir'), **dict.fromkeys(['go', 'v_k1', 'v_k2', 'v_k3', 'a_landed', 'a_step', 'a_wings'], 'am_michael')}}
+SPEED = {'ru': 88, 'en': .88}           # a little slower than grown-ups talk
+TAKES = json.load(open(HERE + '/voice-takes.json')) if os.path.exists(HERE + '/voice-takes.json') else {}   # lines that came out best at another speed
+PAUSE = {'ru': .52, 'en': .5}           # seconds between sentences: time to take in what was said
+LOUD, PACK = -18.5, 430_000             # loudness (LUFS), largest file (bytes)
+
+several = lambda t: len(re.findall(r'[.!?…]\s', t))
+def russian(k, t):
+    for a, b in RU_LINES.get(k, []):
+        assert t.count(a) == 1, (k, a); t = t.replace(a, b)
+    t = re.sub(r'[А-Яа-яЁё+]+', lambda m: RU_WORDS.get(m[0], m[0]), t)
+    return re.sub(r'([.!?…])\s+', r'\1 <break time="420ms"/> ', t)
+english = lambda t: re.sub(r'[A-Za-z]+', lambda m: f'[{m[0]}](/{EN_WORDS[m[0]]}/)' if m[0] in EN_WORDS else m[0], t)
+def trim(x, sr, db=-42, pad=.03):
+    n = int(sr * .01); e = np.sqrt(np.convolve(x ** 2, np.ones(n) / n, 'same')); on = np.where(e > 10 ** (db / 20) * max(1e-6, abs(x).max()))[0]
+    return x[max(0, on[0] - int(pad * sr)):on[-1] + int(pad * sr)]
+
+def join(x, sr, cuts, pause, start=0):
+    """cuts = quiet stretches between sentences [(from, to)] in samples: make each one `pause` seconds long"""
+    out, at, fade = [], start, int(sr * .008)
+    for a, b in cuts:
+        m1, m2 = min(a + int(.05 * sr), (a + b) // 2), max(b - int(.03 * sr), (a + b) // 2); p = x[at:m1].copy(); p[-fade:] *= np.linspace(1, 0, fade)
+        out += [p, np.zeros(max(0, int(pause * sr) - (m1 - a) - (b - m2)), 'float32')]; at = m2
+    y = x[at:].copy(); y[:fade // 2] *= np.linspace(0, 1, fade // 2)
+    return np.concatenate(out + [y])
+
+def tidy(x, sr, n, pause):
+    """The Russian voice breathes in before it speaks: start at the first sound, and give the n pauses between sentences the same length.
+    Consonants are kept: the hiss or burst before a vowel, and a last consonant that comes after a short closure."""
+    f = sr // 200; m = len(x) // f; e = np.sqrt((x[:m * f].reshape(m, f) ** 2).mean(1)); d = 20 * np.log10(e / np.percentile(e, 95) + 1e-6)
+    def onset(v):
+        last, still = v, 0
+        for j in range(v - 1, max(-1, v - 34), -1):
+            if d[j] > -47: last, still = j, 0
+            else:
+                still += 1
+                if still >= 5: break
+        return last
+    offset = lambda v: max([v] + [j + 1 for j in range(v, min(m, v + 36)) if d[j] > -36])
+    v = next((j for j in range(m - 6) if (d[j:j + 6] > -16).all()), 0); g, s = [], None
+    for j in range(v, m):
+        if d[j] < -30 and s is None: s = j
+        if d[j] >= -30 and s is not None:
+            if j - s > 20: g.append((s, j))
+            s = None
+    g = sorted(sorted(g, key=lambda a: a[0] - a[1])[:n])
+    return join(x, sr, [(offset(a) * f, onset(b) * f) for a, b in g], pause, max(0, onset(v) * f - int(.03 * sr)))
+
+def between(x, sr, tokens):
+    """quiet stretches where one sentence ends and the next begins, from the times of the words"""
+    g = []
+    for i, t in enumerate(tokens):
+        if t.text not in ('.', '!', '?') or i + 1 >= len(tokens): continue
+        p = next((u.end_ts for u in reversed(tokens[:i]) if u.end_ts is not None), None); s = next((u.start_ts for u in tokens[i + 1:] if u.start_ts is not None), None)
+        if p is None or s is None: continue
+        lo, hi = int(max(0, p - .08) * sr), int((s + .08) * sr); w = 240; e = np.convolve(x[lo:hi] ** 2, np.ones(w) / w, 'same'); mid = lo + int(np.argmin(e)); th = max(3e-6, e.min() * 6) * 4; l = r = mid
+        while l > max(0, lo - sr * .2) and (x[max(0, l - 120):l + 1] ** 2).mean() < th: l -= 60
+        while r < min(len(x) - 1, hi + sr * .2) and (x[r:r + 120] ** 2).mean() < th: r += 60
+        g.append((l, r))
+    return g
+
+def record(models, L, only):
+    import torch
+    todo = {'ru': [], 'en': []}
+    for i, l in enumerate(todo):
+        os.makedirs(f'{models}/out/{l}', exist_ok=True)
+        for k, v in L.items():
+            f = f'{models}/out/{l}/{k}.json'
+            if (k in only) if only else not (os.path.exists(f) and os.path.exists(f[:-4] + 'wav') and json.load(open(f))['text'] == v[i]): todo[l].append(k)
+    def keep(l, k, x, sr):
+        sf.write(f'{models}/out/{l}/{k}.wav', x, sr, subtype='FLOAT'); json.dump({'text': L[k][l == 'en']}, open(f'{models}/out/{l}/{k}.json', 'w'), ensure_ascii=False); print(l, k, flush=True)
+    # Russian numbers are said calmly: with an exclamation mark every one gets a different tune
+    calm = lambda k: re.fullmatch(r'n\d+', k)
+    if todo['ru']:
+        m = torch.package.PackageImporter(models + '/v5_6_ru.pt').load_pickle('tts_models', 'model'); m.to('cpu')
+        for k in todo['ru']:   # silence in front, or a first consonant like П is swallowed; but none before Ю Я Е, which it would weaken
+            t = L[k][0]; r = TAKES.get('ru', {}).get(k, 74 if calm(k) else 78 if k[:3] == 'nm_' else SPEED['ru'])
+            lead = '' if t[0] in 'ЮЯЕЁ' else '<break time="300ms"/>'; x = m.apply_tts(ssml_text=f'<speak>{lead}<prosody rate="{r}%">{russian(k, t.replace("!", ".") if calm(k) else t)}</prosody></speak>', speaker=PEOPLE['ru'].get(k, TELLER['ru']), sample_rate=48000, put_yo=False, put_yo_homo=False, stress_single_vowel=not calm(k))
+            keep('ru', k, tidy(trim(x.numpy(), 48000, pad=.05), 48000, several(t), PAUSE['ru']), 48000)
+    if todo['en']:
+        from kokoro import KModel, KPipeline
+        km = KModel(repo_id='hexgrad/Kokoro-82M', config=models + '/config.json', model=models + '/kokoro-v1_0.pth').eval(); say = KPipeline(lang_code='a', repo_id='hexgrad/Kokoro-82M', model=km)
+        for k in todo['en']:
+            t = L[k][1]; v = torch.load(f"{models}/voices/{PEOPLE['en'].get(k, TELLER['en'])}.pt", weights_only=True); parts = []
+            with torch.no_grad():
+                for o in say(english(t), voice=v, speed=TAKES.get('en', {}).get(k, SPEED['en'])):
+                    x = o.audio.numpy(); parts.append(join(x, 24000, between(x, 24000, o.tokens), PAUSE['en']))
+            keep('en', k, trim(np.concatenate(parts), 24000), 24000)
+
+# ---- pack: every file is a row of small MP3s, one per line; voice.json says which bytes belong to which line ---------
+def scene(k):
+    if k in ('hello', 'intro', 'pick', 'home', 'howmany', 'nomoons', 'near', 'sizes', 'fast', 'far', 'far2', 'glasses', 'glasses2') or k[:2] in ('h_', 'm_'): return 'home'
+    if re.fullmatch(r'n\d+', k): return 'count'
+    return next((g for p, g in (('b_', 'bendy'), ('r_', 'rocket'), ('go', 'rocket'), ('nm_', 'rocket'), ('s_', 'land'), ('sh_', 'land'), ('j_', 'land'), ('g_', 'land'), ('v_', 'yuri'), ('a_', 'apollo')) if k.startswith(p)), 'worlds')
+
+def loudness(x, sr):
+    import pyloudnorm
+    y = np.concatenate([x, np.zeros(int(sr * .5))]) if len(x) < sr * .9 else x; v = pyloudnorm.Meter(sr, block_size=.2 if len(x) < sr * .6 else .4).integrated_loudness(y)
+    return v if np.isfinite(v) else 20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-9)
+
+def mp3(wav, l):
+    x, sr = sf.read(wav, dtype='float32'); rate = 32000 if l == 'ru' else 24000
+    if sr != rate: x = ss.resample_poly(x, rate // np.gcd(rate, sr), sr // np.gcd(rate, sr))
+    x = ss.sosfilt(ss.butter(2, 65, 'highpass', fs=rate, output='sos'), x); x = x * 10 ** ((LOUD - loudness(x, rate)) / 20); f = int(rate * .006); x[:f] *= np.linspace(0, 1, f); x[-f * 2:] *= np.linspace(1, 0, f * 2)
+    x = np.concatenate([np.zeros(int(rate * .02)), x, np.zeros(int(rate * .07))])
+    p = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(rate), '-ac', '1', '-i', '-', '-af', 'alimiter=limit=0.74:attack=4:release=70:level=false:latency=true', '-c:a', 'libmp3lame', '-b:a', '56k' if l == 'ru' else '48k', '-map_metadata', '-1', '-id3v2_version', '0', '-write_id3v1', '0', '-f', 'mp3', '-'], input=x.astype('<f4').tobytes(), capture_output=True, check=True)
+    return p.stdout, round(len(x) / rate, 2)
+
+def pack(models, L):
+    index = {}
+    for l in ('ru', 'en'):
+        ks = [k for k in L if os.path.exists(f'{models}/out/{l}/{k}.wav')]; files, count, index[l] = {}, {}, {}; os.makedirs(f'{VOICE}/{l}', exist_ok=True)
+        with cf.ThreadPoolExecutor(os.cpu_count()) as ex: made = dict(zip(ks, ex.map(lambda k: mp3(f'{models}/out/{l}/{k}.wav', l), ks)))
+        for k in ks:
+            d, sec = made[k]; g = scene(k); i = count.setdefault(g, 1)
+            if len(files.get(f'{g}{i}', b'')) + len(d) > PACK: i = count[g] = i + 1
+            q = files.setdefault(f'{g}{i}', bytearray()); index[l][k] = [f'{g}{i}.mp3', len(q), len(d), sec]; q.extend(d)
+        for f in glob.glob(f'{VOICE}/{l}/*.mp3'): os.remove(f)
+        for g, q in files.items(): open(f'{VOICE}/{l}/{g}.mp3', 'wb').write(q)
+        print(l, len(ks), 'of', len(L), 'lines,', round(sum(s for _, s in made.values()) / 60, 1), 'minutes,', round(sum(map(len, files.values())) / 1e6, 1), 'MB')
+    json.dump(index, open(VOICE + '/voice.json', 'w'), separators=(',', ':'))
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2: sys.exit(__doc__)
+    models = os.path.abspath(sys.argv[1]); only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
+    L = json.loads(subprocess.run(['node', '--input-type=module', '-e', f"import {{ L }} from {json.dumps('file://' + SPACE + '/js/lines.js')}; console.log(JSON.stringify(L))"], capture_output=True, text=True, check=True).stdout)
+    record(models, L, only); pack(models, L)

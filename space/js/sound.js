@@ -1,5 +1,5 @@
 // All sounds are made here with Web Audio: no files to load.
-let ac, out, fx, mus, rev, comp, lim, noiseBuf;
+let ac, out, fx, bed, mus, rev, comp, lim, noiseBuf;
 export const sound = { on: true, music: true, ready: false };
 const now = () => ac.currentTime;
 export function unlock() {
@@ -13,6 +13,7 @@ export function unlock() {
   rev = ac.createConvolver(); const L = ac.sampleRate * 3.4, b = ac.createBuffer(2, L, ac.sampleRate);
   for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / L; lp += ((Math.random() * 2 - 1) - lp) * (.65 - .55 * t); d[i] = lp * Math.pow(1 - t, 2.6); } }
   rev.buffer = b; const rg = ac.createGain(); rg.gain.value = .55; rev.connect(rg); rg.connect(out);
+  bed = ac.createGain(); bed.connect(fx); const bw = ac.createGain(); bw.gain.value = .32; bed.connect(bw); bw.connect(rev); // engines and wind, with their echo: these make room for the voice
   const N = ac.sampleRate * 3; noiseBuf = ac.createBuffer(1, N, ac.sampleRate); const n = noiseBuf.getChannelData(0); for (let i = 0; i < N; i++) n[i] = Math.random() * 2 - 1;
   if (ac.state === 'suspended') ac.resume();
   sound.ready = true; startMusic();
@@ -22,7 +23,7 @@ export function setSound(on) { sound.on = on; if (out) out.gain.setTargetAtTime(
 export function setMusic(on) { sound.music = on; if (mus) mus.gain.setTargetAtTime(on ? level : 0, now(), .6); }
 let level = .5;
 /** soften everything else while someone is talking */
-export function duck(on) { if (!ac) return; mus.gain.setTargetAtTime(sound.music ? (on ? level * .42 : level) : 0, now(), on ? .12 : .7); fx.gain.setTargetAtTime(on ? .55 : 1, now(), on ? .1 : .5); }
+export function duck(on) { if (!ac) return; mus.gain.setTargetAtTime(sound.music ? (on ? level * .42 : level) : 0, now(), on ? .12 : .7); fx.gain.setTargetAtTime(on ? .55 : 1, now(), on ? .1 : .5); bed.gain.setTargetAtTime(on ? .22 : 1, now(), on ? .1 : .6); }
 addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? ac.suspend() : ac.resume(); });
 
 function env(g, a, peak, d, t = now(), curve = 1) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d * curve); }
@@ -60,10 +61,10 @@ export function fanfare() { [0, 2, 4, 5, 7].forEach((n, i) => setTimeout(() => {
 /** engines, wind and other sounds that last: returns {set(level), stop()} */
 export function rumble(kind = 'engine') {
   if (!ok()) return { set() {}, stop() {} };
-  const t = now(), g = gain(0, kind === 'wind' ? .5 : .18), lp = filt('lowpass', kind === 'wind' ? 700 : 240, kind === 'wind' ? 2.2 : .8, g), s = noise(t, 600, lp, kind === 'wind' ? .7 : .8); let c;
+  const t = now(), g = ac.createGain(), lp = filt('lowpass', kind === 'wind' ? 700 : 240, kind === 'wind' ? 2.2 : .8, g), s = noise(t, 600, lp, kind === 'wind' ? .7 : .8); let c; g.gain.value = 0; g.connect(bed); const top = kind === 'wind' ? .28 : 1;
   if (kind === 'engine') { const cg = ac.createGain(); cg.gain.value = .22; cg.connect(g); c = noise(t, 600, filt('bandpass', 1300, .6, cg), .5); const m = ac.createOscillator(), mg = ac.createGain(); m.type = 'sawtooth'; m.frequency.value = 17; mg.gain.value = 60; m.connect(mg); mg.connect(lp.frequency); m.start(); m.stop(t + 600); }
   if (kind === 'wind') { const m = ac.createOscillator(), mg = ac.createGain(); m.frequency.value = .23; mg.gain.value = 320; m.connect(mg); mg.connect(lp.frequency); m.start(); m.stop(t + 600); }
-  return { set(v, k = .15) { g.gain.setTargetAtTime(v, now(), k); lp.frequency.setTargetAtTime((kind === 'wind' ? 420 : 130) + v * (kind === 'wind' ? 900 : 420), now(), k); }, stop(k = .4) { g.gain.setTargetAtTime(0, now(), k); try { s.stop(now() + k * 6); c?.stop(now() + k * 6); } catch {} } };
+  return { set(v, k = .15) { g.gain.setTargetAtTime(v * top, now(), k); lp.frequency.setTargetAtTime((kind === 'wind' ? 420 : 130) + v * (kind === 'wind' ? 900 : 420), now(), k); }, stop(k = .4) { g.gain.setTargetAtTime(0, now(), k); try { s.stop(now() + k * 6); c?.stop(now() + k * 6); } catch {} } };
 }
 
 // ---- music: slow chords and falling-star notes, made up as it goes ---------------------
