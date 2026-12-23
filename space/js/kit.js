@@ -1,0 +1,58 @@
+// Shared pieces for the places on the ground: light, skies, fire, smoke and dust.
+import * as T from 'three';
+import { R, NOISE, shared, view } from './gl.js';
+const V3 = T.Vector3;
+let pm = null;
+/** light from all around, for shiny things: sky colours, ground colour and a sun */
+export function makeEnv({ top = '#0a1020', side = '#0a1020', ground = '#777', sun = new V3(.4, .6, .5), sunK = 30, size = .996, k = 1, col = '#fff6e6' } = {}) {
+  pm ||= new T.PMREMGenerator(R); const s = new T.Scene(), m = new T.Mesh(new T.SphereGeometry(10, 64, 40), new T.ShaderMaterial({ side: T.BackSide, uniforms: { a: { value: new T.Color(top) }, b: { value: new T.Color(side) }, c: { value: new T.Color(ground) }, d: { value: sun.clone().normalize() }, sk: { value: sunK }, sc: { value: new T.Color(col) }, z: { value: size }, k: { value: k } }, vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;uniform vec3 a,b,c,d,sc;uniform float sk,z,k;void main(){vec3 n=normalize(v);vec3 o=n.y>0.?mix(b,a,pow(n.y,.45)):mix(b*.5+c*.5,c,smoothstep(0.,-.08,n.y))*(1.+.25*max(dot(normalize(vec3(n.x,0.,n.z)),normalize(vec3(d.x,0.,d.z))),0.));o*=k;o+=sc*sk*smoothstep(z,1.,dot(n,d));gl_FragColor=vec4(o,1.);}' }));
+  s.add(m); const t = pm.fromScene(s, 0, .1, 100).texture; m.geometry.dispose(); m.material.dispose(); return t;
+}
+/** the sky dome of a world with air */
+export function skyDome(o = {}) {
+  const u = { ...shared, top: { value: new T.Color(o.top || '#1d5fc4') }, side: { value: new T.Color(o.side || '#a9d3f5') }, glow: { value: new T.Color(o.glow || '#fff2d8') }, sun: { value: (o.sun || new V3(.3, .5, .4)).clone().normalize() }, space: { value: o.space || 0 }, cloud: { value: o.cloud ?? .5 }, cc: { value: new T.Color(o.cc || '#ffffff') }, disc: { value: o.disc ?? 1 }, k: { value: o.k ?? 1 }, sharp: { value: o.sharp || 1 }, sz: { value: o.sz || 1 }, band: { value: o.band || 0 } };
+  const m = new T.Mesh(new T.SphereGeometry(1, 64, 40), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: true, transparent: true, uniforms: u, vertexShader: 'varying vec3 v;void main(){v=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*mat3(modelMatrix)*position,1.);gl_Position=p.xyww;}', fragmentShader: `varying vec3 v;uniform vec3 top,side,glow,sun,cc;uniform float space,cloud,time,disc,k,sharp,sz,band;${NOISE}
+void main(){vec3 n=normalize(v);float h=max(n.y,0.);float mu=max(dot(n,sun),0.);vec3 c=band>0.?top+(side-top)*exp(-h*band)*(.86+.14*sin(h*150.+sin(n.x*2.)*.7)):mix(side,top,pow(h,.42*sharp));c+=glow*(pow(mu,6.)*.16+pow(mu,60.)*.35)*(1.-.4*h);
+c=mix(c,vec3(1.,.97,.9)*3.2*disc,smoothstep(1.-.00035*sz,1.-.00022*sz,dot(n,sun)));
+if(cloud>0.&&n.y>.01){vec2 q=n.xz/(n.y+.16);float d=fbm3(vec3(q*1.5+time*.006,2.))*.62+fbm3(vec3(q*4.6-time*.004,7.))*.38;float a=smoothstep(.62-cloud*.28,.86-cloud*.2,d)*smoothstep(.02,.22,n.y);vec3 w=cc*(.72+.36*smoothstep(.45,.85,d))+glow*pow(mu,8.)*.4;c=mix(c,w,a*.88);}
+if(n.y<0.)c=side*.9;gl_FragColor=vec4(c*k,1.-space);}` }));
+  m.frustumCulled = false; m.renderOrder = -10; m.userData.u = u; return m;
+}
+const puffTex = (() => { let t; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 0; i < 46; i++) { const a = Math.random() * 6.28, r = Math.pow(Math.random(), .7) * 34, s = 14 + Math.random() * 20, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(255,255,255,.20)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); } return t = new T.CanvasTexture(c); }; })();
+/** billowing smoke or steam: soft lit puffs. emit(pos, vel, size, life, colour, grow) */
+export class Smoke {
+  constructor(max = 420, o = {}) {
+    this.max = max; this.i = 0; this.p = []; const g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.attributes.position); this.A = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(T.DynamicDrawUsage); this.B = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute('a', this.A); g.setAttribute('b', this.B); g.instanceCount = 0;
+    this.u = { map: { value: puffTex() }, sun: { value: new V3(.4, .7, .4) }, fire: { value: new T.Vector4(0, 0, 0, 0) }, fc: { value: new T.Color(o.fire || '#ff9a3c') }, lit: { value: new T.Color(o.lit || '#fff6ea') }, dark: { value: new T.Color(o.dark || '#7d8798') }, off: { value: new V3() } };
+    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u, vertexShader: 'uniform vec3 off;attribute vec4 a,b;varying vec2 v;varying vec4 vB;varying vec3 vW;varying vec3 vU;void main(){float c=cos(b.y),s=sin(b.y);vec2 q=mat2(c,s,-s,c)*position.xy;v=position.xy;vB=b;vec4 m=viewMatrix*vec4(a.xyz+off,1.);m.xy+=q*a.w;vW=a.xyz+off;vU=vec3(q,0.);gl_Position=projectionMatrix*m;}', fragmentShader: 'varying vec2 v;varying vec4 vB;varying vec3 vW,vU;uniform sampler2D map;uniform vec3 sun,fc,lit,dark;uniform vec4 fire;uniform mat4 viewMatrix_;void main(){float r=dot(v,v);if(r>1.)discard;float t=texture2D(map,v*.5+.5).a;float al=t*vB.x;vec3 n=normalize(vec3(vU.xy,sqrt(max(0.,1.-r))+.25));vec3 s=normalize((viewMatrix*vec4(sun,0.)).xyz);float d=dot(n,s)*.5+.5;vec3 c=mix(dark,lit,smoothstep(.2,.95,d)*(.6+.4*t))*vB.z;if(fire.w>0.){float q=length(vW-fire.xyz)/fire.w;c+=fc*exp(-q*q)*2.2*(.4+t);}gl_FragColor=vec4(c,al);}' }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.drag = o.drag ?? .7; this.g = o.g ?? .5; this.floor = o.floor;
+  }
+  emit(x, y, z, vx, vy, vz, size = 1, life = 3, al = .8, grow = 1.6, sh = 1) { if (this.p.length >= this.max) this.p.splice(0, 1); this.p.push({ x, y, z, vx, vy, vz, s: size, l: life, t: 0, al, gr: grow, r: Math.random() * 6.28, w: (Math.random() - .5) * .5, sh }); }
+  update(dt, cam) {
+    const D = Math.exp(-this.drag * dt); for (const p of this.p) { p.t += dt; p.vx *= D; p.vz *= D; p.vy = p.vy * D + this.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.s += p.gr * dt; p.r += p.w * dt; if (this.floor !== undefined && p.y < this.floor + p.s * .35) { p.y = this.floor + p.s * .35; if (p.vy < 0) p.vy = 0; } }
+    this.p = this.p.filter(p => p.t < p.l); const c = cam?.position, f = this._f ||= new V3(); if (c) { cam.getWorldDirection(f); for (const p of this.p) p.d = (p.x + this.u.off.value.x - c.x) * f.x + (p.y + this.u.off.value.y - c.y) * f.y + (p.z + this.u.off.value.z - c.z) * f.z; } const s = c ? [...this.p].sort((a, b) => b.d - a.d) : this.p;
+    s.forEach((p, i) => { this.A.setXYZW(i, p.x, p.y, p.z, p.s); const k = p.t / p.l; this.B.setXYZW(i, p.al * Math.min(1, p.t * 6) * Math.pow(1 - k, 1.2), p.r, p.sh, 0); }); this.A.needsUpdate = this.B.needsUpdate = true; this.mesh.geometry.instanceCount = s.length;
+  }
+  clear() { this.p = []; }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}
+/** a roaring flame hanging down from an engine. set(power 0..1, air 0..1) */
+export function flame(r = 1, len = 10, o = {}) {
+  const g = new T.CylinderGeometry(1, 1, 1, 40, 40, true); g.translate(0, -.5, 0); const u = { ...shared, p: { value: 0 }, r: { value: r }, len: { value: len }, air: { value: 1 }, c0: { value: new T.Color(o.core || '#fff3d6') }, c1: { value: new T.Color(o.mid || '#ffa336') }, c2: { value: new T.Color(o.edge || '#ff4a12') }, sd: { value: Math.random() * 40 }, dia: { value: o.diamonds ?? 0 } };
+  const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: u, vertexShader: 'varying vec2 vUv;varying vec3 vN,vV;varying float vY;uniform float p,r,len,air,time;void main(){float y=-position.y;vY=y;float w=mix(1.+y*2.6,mix(.92,.18,pow(y,.9))+.20*sin(y*3.1416),air);w*=1.+.05*sin(time*31.+y*19.);vec3 q=vec3(position.x*r*w,position.y*len*max(p,.001)*(1.+.06*sin(time*23.)),position.z*r*w);vUv=uv;vec4 m=modelViewMatrix*vec4(q,1.);vN=normalize(normalMatrix*vec3(position.x,.12,position.z));vV=normalize(-m.xyz);gl_Position=projectionMatrix*m;}', fragmentShader: `varying vec2 vUv;varying vec3 vN,vV;varying float vY;uniform float p,time,air,sd,dia;uniform vec3 c0,c1,c2;${NOISE}
+void main(){float f=abs(dot(normalize(vN),normalize(vV)));float n=n3(vec3(vUv.x*14.,vY*7.-time*11.,sd))*.6+n3(vec3(vUv.x*30.,vY*17.-time*23.,sd+4.))*.4;float e=pow(f,mix(2.2,1.3,air));float y=vY;float a=e*mix(pow(1.-y,2.4)*.55,smoothstep(1.,.25,y+n*.35),air)*smoothstep(0.,.10,p);float hot=clamp(e*1.35-y*.95+n*.25,0.,1.);vec3 c=mix(c2,c1,smoothstep(.12,.5,hot));c=mix(c,c0,smoothstep(.5,.95,hot));if(dia>0.){float d=pow(.5+.5*cos(y*42.),6.)*exp(-y*4.)*air;c+=c0*d*2.*e;}gl_FragColor=vec4(c*a*(1.1+2.4*hot)*min(1.,p*1.6),1.);}` }));
+  m.frustumCulled = false; m.renderOrder = 7; m.visible = false; m.userData = { u, set(v, air) { u.p.value = v; if (air !== undefined) u.air.value = air; m.visible = v > .01; } }; return m;
+}
+/** sparks, dust and grains that fly in real arcs */
+export class Grains {
+  constructor(max = 900, o = {}) {
+    this.max = max; this.n = 0; const g = new T.BufferGeometry(); this.P = new Float32Array(max * 3); this.C = new Float32Array(max * 4); this.d = Array.from({ length: max }, () => ({ l: 0 })); g.setAttribute('position', new T.BufferAttribute(this.P, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('c', new T.BufferAttribute(this.C, 4).setUsage(T.DynamicDrawUsage)); this.u = { px: { value: 1 }, size: { value: o.size || .05 } };
+    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: o.glow ? T.AdditiveBlending : T.NormalBlending, uniforms: this.u, vertexShader: 'attribute vec4 c;varying vec4 v;uniform float px,size;void main(){v=c;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=clamp(size*px/-m.z,1.5,60.);if(c.a<=0.)gl_Position=vec4(2.,2.,2.,1.);}', fragmentShader: 'varying vec4 v;void main(){float r=length(gl_PointCoord*2.-1.);if(r>1.)discard;gl_FragColor=vec4(v.rgb,v.a*smoothstep(1.,.2,r));}' });
+    m.onBeforeRender = (_, __, cam) => { this.u.px.value = view.h * cam.projectionMatrix.elements[5] * .5; }; this.mesh = new T.Points(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.g = o.g ?? 1.6; this.drag = o.drag || 0;
+  }
+  emit(x, y, z, vx, vy, vz, col, life = 2, al = .8, floor = -1e9) { const d = this.d[this.n]; this.n = (this.n + 1) % this.max; Object.assign(d, { x, y, z, vx, vy, vz, r: col.r, g: col.g, b: col.b, l: life, L: life, al, f: floor }); }
+  update(dt) { const D = Math.exp(-this.drag * dt); for (let i = 0; i < this.max; i++) { const d = this.d[i]; if (d.l <= 0) { this.C[i * 4 + 3] = 0; continue; } d.l -= dt; d.vy -= this.g * dt; if (this.drag) { d.vx *= D; d.vy *= D; d.vz *= D; } d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; if (d.y < d.f) d.l = 0; this.P[i * 3] = d.x; this.P[i * 3 + 1] = d.y; this.P[i * 3 + 2] = d.z; this.C[i * 4] = d.r; this.C[i * 4 + 1] = d.g; this.C[i * 4 + 2] = d.b; this.C[i * 4 + 3] = d.al * Math.min(1, d.l / d.L * 2); } const g = this.mesh.geometry; g.attributes.position.needsUpdate = g.attributes.c.needsUpdate = true; }
+}
+/** drop a scene's memory when leaving */
+export function clearScene(s) { s.traverse(o => { if (o.isMesh || o.isPoints) { if (!o.userData.keep) { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose?.(); } } }); s.clear(); }
+export const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), smooth = t => t * t * (3 - 2 * t);

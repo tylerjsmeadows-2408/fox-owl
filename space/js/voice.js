@@ -18,6 +18,7 @@ export function say(key, o = {}) {
     let over = false; const end = ok => { if (over) return; over = true; clearTimeout(guard); if (my === token) { cur = null; voice.now = null; duck(false); voice.onend(); } done(ok && my === token); };
     const guard = setTimeout(() => end(true), 2500 + t.length * 130); // never wait for ever
     cur = { stop: () => end(false) };
+    if (voice.instant) { setTimeout(() => end(true), 0); return; } // tests
     if (!voice.on || !sound.on) { setTimeout(() => end(true), o.fast ? 200 : 700 + t.length * 55); return; }
     duck(true); play(key, t, o, my).then(h => { if (!h) { setTimeout(() => end(true), 700 + t.length * 55); return; } if (my !== token) { h.stop(); return; } cur = { stop: () => { h.stop(); end(false); } }; h.done.then(() => end(true)); }).catch(() => setTimeout(() => end(true), 600 + t.length * 50));
   });

@@ -12,7 +12,7 @@ export const LANDABLE = id => { const b = byId[id]; return b && id !== 'sun' && 
 export class Explore {
   constructor() { this.solar = new Solar(); this.tricks = new Tricks(this.solar); this.scene = this.solar.scene; this.camera = this.solar.camera; this.n = 0; this.seen = {}; this.idle = 0; this.solar.listeners = { focus: id => this.focus(id), rub: () => { this.idle = 0; ui.nohand(); }, trick: () => { ui.nohand(); } }; }
   enter(a = {}) { Object.assign(grade, { exposure: 1, bloom: .55, tone: 0, vignette: .28, sat: 1 }); grade.tint.set(1, 1, 1); S.mood(.5); if (a.world) this.solar.visit(a.world, { time: .01, again: true }); else if (!a.quiet) { this.show(); } }
-  exit() { this.n++; stop(); ui.nohand(); ui.caption(''); }
+  exit() { this.n++; stop(); ui.nohand(); ui.caption(''); this.solar.worlds[this.solar.at]?.detail(false); }
   show() { const at = this.solar.at; if (!at) ui.show('dock', 'tools', 'ribbon'); else ui.show('home', 'ribbon', 'moons', 'name', ...(LANDABLE(at) ? ['land'] : [])); }
   // ---- arriving somewhere ----
   async focus(id) {

@@ -129,7 +129,7 @@ void main(){vec3 N=normalize(vN),V=normalize(vV);float f=pow(1.-max(dot(N,V),0.)
     sh.set(this.bodies.map(b => { const q = KIND[b.k]; return b._w = Object.assign(b._w || {}, { x: b.x, z: b.z, m: b.m, s: q.s, c: b.c, lr: q.lr || q.s * 1.5, b }); }).concat(this.marbles.slice(-4).filter(m => m.held).map(m => ({ x: m.x, z: m.z, m: .5, s: .8 }))));
     for (const b of this.bodies) {
       const q = KIND[b.k], h = sh.height(b.x, b.z); b.sq = Math.max(0, (b.sq || 0) - dt * 2.2); b.hop = Math.max(0, (b.hop || 0) - dt * 1.6); const ly = b.held ? 1.3 : 0; b.lift = (b.lift || 0) + (ly - (b.lift || 0)) * Math.min(1, dt * 12);
-      const wob = Math.sin(b.sq * 16) * b.sq * .16, base = b.k === 'hole' ? Math.max(h + 2.2, -7) : h + q.r * .93; b.y = base + b.lift + (b.y1 || 0) + Math.abs(Math.sin(b.hop * 9)) * b.hop * 2.2; b.g.position.set(b.x, b.y, b.z); const s = b.gs * (b.st || 1); b.g.scale.set(s * (1 + wob), s * (1 - wob), s * (1 + wob)); b.w.update(dt);
+      const wob = Math.sin(b.sq * 16) * b.sq * .16, base = b.k === 'hole' ? h + .55 : h + q.r * .93; b.y = base + b.lift + (b.y1 || 0) + Math.abs(Math.sin(b.hop * 9)) * b.hop * 2.2; b.g.position.set(b.x, b.y, b.z); const s = b.gs * (b.st || 1); b.g.scale.set(s * (1 + wob), s * (1 - wob), s * (1 + wob)); b.w.update(dt);
     }
     const bh = this.bodies.find(b => b.k === 'hole'); if (bh) sh.u.hole.value.set(bh.x, bh.z, bh.lift || bh.gone ? 0 : KIND.hole.r, Math.min(1, bh.m / bh.tm)); else sh.u.hole.value.w = 0;
     const sun = this.bodies.find(b => b.k === 'sun'); tmp.set(-30, 46, 34); if (sun) tmp.set(sun.x, sun.y + 6, sun.z + 4); this.sunPos.value.lerp(tmp, Math.min(1, dt * 3));

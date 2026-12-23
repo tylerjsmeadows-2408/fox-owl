@@ -10,16 +10,16 @@ import { grownups, prefs, save } from './grown.js';
 const $ = s => document.querySelector(s);
 resize();
 let cur = null, busy = false, started = false; const places = {}; const LOAD = {
-  bendy: () => import('./bendy.js'), build: () => import('./build.js'), launch: () => import('./launch.js'), surface: () => import('./surface.js'), vostok: () => import('./vostok.js'), apollo: () => import('./apollo.js'),
+  bendy: () => import('./bendy.js'), launch: () => import('./launch.js'), surface: () => import('./surface.js'), vostok: () => import('./vostok.js'), apollo: () => import('./apollo.js'),
 };
 const tween = (o, k, to, s) => new Promise(done => { const from = o[k], t0 = performance.now(); const f = () => { const t = Math.min(1, (performance.now() - t0) / (s * 1000)); o[k] = from + (to - from) * t; t < 1 ? requestAnimationFrame(f) : done(); }; DEBUG ? (o[k] = to, done()) : f(); });
 /** go somewhere, with a short fade */
 export async function go(name, args = {}) {
   if (busy) return; busy = true; V.stop(); ui.nohand(); input.target = null;
   try {
-    await tween(grade, 'fade', 1, .38); ui.caption(''); ui.name(null); ui.act('');
-    const next = places[name] ||= new ((await LOAD[name]()).default)(go);
-    cur?.exit?.(); cur = next; document.body.dataset.place = name; await cur.enter(args); input.target = cur;
+    await tween(grade, 'fade', 1, .38); ui.caption(''); ui.name(null); ui.act(''); ui.side(''); ui.right('');
+    const next = (!places[name]?.dispose && places[name]) || (places[name] = new ((await LOAD[name]()).default)(go));
+    const old = cur; cur?.exit?.(); cur = next; if (old?.dispose) { old.dispose(); for (const k in places) if (places[k] === old) delete places[k]; } document.body.dataset.place = name; await cur.enter(args); input.target = cur;
   } catch (e) { console.error(e); if (cur !== places.explore) { cur = places.explore; cur.enter({}); } input.target = cur; }
   busy = false; tween(grade, 'fade', 0, .6);
 }
@@ -29,7 +29,7 @@ ui.init({
   world: id => cur.goto?.(id),
   lang: l => { if (V.voice.lang === l && started) { V.say('hello'); return; } V.setLang(l); prefs.lang = l; save(); ui.lang(); cur.relang?.(); if (started && !cur.relang) V.say('hello'); },
   press: (id, b) => {
-    if (id === 'a_build') go('build'); else if (id === 'a_vostok') go('vostok'); else if (id === 'a_apollo') go('apollo'); else if (id === 'a_bendy') go('bendy');
+    if (id === 'a_build') go('launch'); else if (id === 'a_vostok') go('vostok'); else if (id === 'a_apollo') go('apollo'); else if (id === 'a_bendy') go('bendy');
     else if (id === 'landBtn') go('surface', { world: ex.solar.at, from: 'explore' });
     else if (id === 'home' && cur !== ex) { if (cur.back?.()) return; go('explore', { world: cur.returnTo }); }
     else cur.press?.(id, b);

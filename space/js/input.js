@@ -29,7 +29,7 @@ const end = e => {
   const p = P.get(e.pointerId); if (!p) return; P.delete(e.pointerId); if (P.size === 2) pinch0();
   const still = performance.now() - (p.lt || p.t) > 90; if (still) p.vx = p.vy = 0;
   call('up', p, P.size);
-  if (e.type === 'pointerup' && p.far < 16 && performance.now() - p.t < 600 && performance.now() - pinched > 200) call('tap', p);
+  if (e.type === 'pointerup' && p.far < 16 && performance.now() - p.t < 600 && performance.now() - pinched > 200) (input.target?.tapAt ? call('tapAt', p) : call('tap', p));
 };
 canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 canvas.addEventListener('wheel', e => { e.preventDefault(); input.last = performance.now(); call('pinch', Math.exp(-e.deltaY * .0014), 0, 0); }, { passive: false });
