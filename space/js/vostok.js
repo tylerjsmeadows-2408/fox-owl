@@ -1,7 +1,7 @@
 // Yuri's flight: once round the Earth in Vostok 1, on the 12th of April 1961. He makes every big moment happen.
 import * as T from 'three';
 import { view, grade } from './gl.js';
-import { Flight } from './cine.js';
+import { Mission, ray } from './mission.js';
 import { vehicle } from './rockets.js';
 import { Astro } from './astro.js';
 import { vostokShip } from './craft.js';
@@ -16,26 +16,18 @@ import { model } from './gl.js';
 import { ui } from './ui.js';
 import { voice, say as speak } from './voice.js';
 import * as S from './sound.js';
-const V3 = T.Vector3, TAU = Math.PI * 2, ray = new T.Raycaster(), pt = new T.Vector2(), tmp = new V3(), tm2 = new V3(), wrap = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
+const V3 = T.Vector3, TAU = Math.PI * 2, pt = new T.Vector2(), tmp = new V3(), tm2 = new V3(), wrap = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 const std = o => new T.MeshStandardMaterial({ roughness: .8, ...o });
 const PARTS = ['pad', 'seat', 'away', 'cabin', 'lap', 'fall', 'eject', 'field'];
 const SPACE = { top: '#02040c', side: '#0b1c3c', ground: '#5f86c4', sunK: 46 };
-export default class Vostok extends Flight {
+export default class Vostok extends Mission {
   async enter({ part = 'pad' } = {}) {
     super.enter(); this.returnTo = 'earth'; grade.bloom = .3; ui.show('home', 'act', 'name', 'skip'); this.ncam.fov = 34; this.ncam.updateProjectionMatrix(); Object.assign(this.rig, { max: 2000, min: .4, pmin: -.4, pmax: 1.3 });
     this.site('baikonur', new V3(.62, .40, .52)); this.globe.over(45.92, 63.34, 40); this.yuri = new Astro('yuri'); this.lamp = new T.PointLight('#ffdcb0', 0, 9, 1.4); this.near.add(this.lamp);
     const v = await vehicle('vostok'); this.mount(v); this.ball = v.ship.userData.ball; await this.yuri.ready; if (!this.alive) return; model('anna'); model('rita'); model('calf');
-    const i = Math.max(0, PARTS.indexOf(part)); if (i > 2) this.above(); this.run(async () => { for (let k = i; k < PARTS.length; k++) { this.part = PARTS[k]; await this['do_' + PARTS[k]](k === i); } });
+    const i = Math.max(0, PARTS.indexOf(part)); if (i > 2) this.above(); this.parts(PARTS, part);
   }
   exit() { super.exit(); this.wind?.stop(); this.wind = null; }
-  /** shadows sharp enough for something this big */
-  shade(z) { this.lsize = z; const c = this.key.shadow.camera; Object.assign(c, { left: -z, right: z, top: z, bottom: -z, near: z * .2, far: z * 5 }); c.updateProjectionMatrix(); this.key.shadow.normalBias = Math.max(.004, z * .0009); }
-  lens(near, far) { this.ncam.near = near; this.ncam.far = far; this.ncam.updateProjectionMatrix(); }
-  put(o) { this.rig.target.copy(this.focus); Object.assign(this.rig, { fl: null, vyaw: 0, drift: 0, lift: 0, tyaw: o.yaw, tpitch: o.pitch, tdist: o.dist }, o); }
-  /** slide the point we look at */
-  aim(to, s) { const a = this.focus.clone(); return this.tween(s, k => { this.focus.lerpVectors(a, to, k); }); }
-  hitsSphere(p, c, r) { pt.set(p.x / innerWidth * 2 - 1, 1 - p.y / innerHeight * 2); ray.setFromCamera(pt, this.ncam); return ray.ray.distanceSqToPoint(c) < r * r; }
-  onScreen(v) { tmp.copy(v).project(this.ncam); return [(tmp.x * .5 + .5) * innerWidth, (.5 - tmp.y * .5) * innerHeight]; }
 
   // ---- 1. on the ground, next to the rocket ----
   async do_pad() {
@@ -53,7 +45,6 @@ export default class Vostok extends Flight {
     const y0 = this.veh.ship.position.y; await this.cut(() => { this.inside(true); this.yc = y0; this.shade(4); this.lens(.05, 3000); this.slice(new V3(1, 0, .12), .30); this.put({ yaw: 1.30, pitch: .10, dist: 5.2 }); this.pad.group.visible = true; });
     this.shot({ yaw: 1.38, pitch: .07, dist: this.d1(3.9), time: 3 }); S.clunk(.5); await this.say('v_ball'); await this.tap('key', 'v_key');
   }
-  d1(d) { return d * Math.max(1, 1.15 / view.aspect); }
   // ---- 3. away! ----
   async do_away(first) {
     const v = this.veh, y0 = v.ship.position.y; if (first) { this.yc = y0; this.put({ yaw: 1.3, pitch: .1, dist: 5 }); this.slice(new V3(1, 0, .12), 9); }
@@ -64,8 +55,6 @@ export default class Vostok extends Flight {
     for (const s of v.steps) { this.drift(a, a + 14); await this.tap(s.id === 'nose' ? 'open' : 'split', s.line); s.run(this); await this.wait(s.id === 'side' ? .7 : 1.4); if (s.id === 'side') await this.say('v_side2'); if (s.id === 'nose') { await this.wait(.4); await this.say('v_see', { radio: 1 }); } a = Math.max(this.alt, a + 36); }
     this.dr?.(); this.dr = null; await this.climb([[0, this.alt], [4, 230]], 1.42); this.thrust(0);
   }
-  drift(a, b) { this.dr?.(); this.dr = this.on(dt => { this.alt += dt * .9 * Math.max(.25, 1 - (this.alt - a) / (b - a)); }); }
-  climb(p, t) { this.dr?.(); this.dr = null; return super.climb(p, t); }
   /** from now on the ship stays in the middle, however it turns */
   pinned() { if (this.pin) return; this.pin = true; const f = this.focus.clone(); this.rig.target.sub(f); this.rig.fl?.from.sub(f); for (const o of this.near.children) if (o.userData.loose) o.position.sub(f); }
   /** straight into orbit: everything but the ship has already gone */
@@ -79,9 +68,6 @@ export default class Vostok extends Flight {
     this.free = 'cabin'; this.pokes = 0; await this.say('v_float'); const pen = this.things[0].o.getWorldPosition(tm2); ui.hand('tap', ...this.onScreen(pen)); await this.until(13, () => this.pokes >= 4); ui.nohand(); await this.quiet(); await this.say('v_why'); await this.until(5, () => this.pokes >= 8); await this.quiet();
     await this.tap('view', 'v_window'); this.free = null; const w = new V3(.42, .02, -.87).applyMatrix4(this.cab.matrixWorld); this.yc = undefined; this.aim(w, 2.6).catch(() => {}); this.shot({ yaw: -.02, pitch: .245, dist: .92, time: 2.6 }); this.tween(2.6, k => { this.lamp.intensity = 1.5 - .9 * k; this.warp = 6 + 26 * k; }).catch(() => {}); await this.wait(2.3); this.yuri.group.visible = true; await this.say('v_see', { radio: 1 }); await this.say('v_blue'); await this.wait(2.2); await this.say('v_quote'); await this.wait(1.2);
   }
-  /** wait for something to happen, but never for ever (talking does not count) */
-  until(s, f) { return this.hold(w => { let t = 0; const off = this.on(dt => { if (!voice.now) t += dt; if (t > s || this.skip || f()) { off(); w.ok(); } }); }); }
-  quiet() { return this.hold(w => { let t = 0; const off = this.on(dt => { t += dt; if (!voice.now || this.skip || t > 8) { off(); w.ok(); } }); }); }
   /** a finger in the cabin */
   poke(p) {
     pt.set(p.x / innerWidth * 2 - 1, 1 - p.y / innerHeight * 2); ray.setFromCamera(pt, this.ncam); const o = ray.ray; let best = null, bd = .030; for (const f of this.things) { const c = f.o.getWorldPosition(new V3()), d = o.distanceSqToPoint(c); if (d < bd) { bd = d; best = f; } } ui.nohand(); this.pokes++;
@@ -108,7 +94,6 @@ export default class Vostok extends Flight {
     this.shot({ yaw: .42, pitch: .34, dist: Math.max(50, 41 / Math.min(1, view.aspect / 1.1)), time: 3 }); this.free = 'lap'; const at = k => this.hold(w => { const off = this.on(() => { if (this.th >= k || this.skip) { off(); w.ok(); } }); }); await this.wait(1.4); this.tell('v_lap'); await this.wait(1.2); if (this.th < .3) ui.hand([0, 1, 2, 3, 4, 5, 6, 7].map(i => this.onScreen(this.onRing(i * .2 + .1, tm2))));
     await at(.55); ui.nohand(); await this.quiet(); await this.say('v_pull'); await at(this.dusk()); await this.say('v_night'); await at(this.dawn()); await this.say('v_dawn'); await at(TAU); this.free = null; S.fanfare(); S.sparkle(8, 6); if (this.skip) { this.th = this.tt = TAU; } await this.say('v_round'); await this.wait(.8);
   }
-  tell(k) { this.say(k).catch(() => {}); }
   onRing(a, v) { return v.copy(this.lu).multiplyScalar(Math.cos(a) * this.Ro).addScaledVector(this.lv, Math.sin(a) * this.Ro); }
   lit(a) { const p = this.onRing(a, tmp), s = this.lapSun, d = p.dot(s); return d > 0 ? 1 : smooth(clamp((Math.sqrt(Math.max(0, p.lengthSq() - d * d)) - 9.6) / 1.3)); }
   dusk() { for (let a = 0; a < TAU; a += .02) if (this.lit(a) < .3) return a; return 2; }
@@ -141,8 +126,6 @@ export default class Vostok extends Flight {
     this.ejOff = this.on(dt => { t += dt; hatch.position.addScaledVector(tmp.set(5, 4 - 11 * t, 3), dt); hatch.rotation.x += dt * 5; hatch.rotation.z += dt * 3; if (t < 1.0) { vel.multiplyScalar(Math.exp(-dt * .9)); } else { op = Math.min(1, op + dt / 1.1); c.userData.open(op); vel.multiplyScalar(Math.exp(-dt * 2.2)); } g.position.addScaledVector(vel, dt); this.stack.position.addScaledVector(bv, dt); bv.y -= (t > 1 ? 9 : 2) * dt; bv.y = Math.max(-26, bv.y); if (t > 1 && vz > 14) vz -= dt * 60; if (seatOff) { seatOff.v.y -= 9 * dt; seat.position.addScaledVector(seatOff.v, dt); seat.rotation.x += dt * 2.2; seat.rotation.z += dt; } const sw = Math.sin(t * 1.5) * .16 * Math.min(1, op); g.rotation.z = sw; g.rotation.x = Math.sin(t * 1.1 + 1) * .06; this.focus.lerp(tmp.copy(g.position).add(tm2.set(0, .1 + 4.5 * op, 0)), 1 - Math.exp(-dt * 11)); y.update(dt); });
     this.shot({ yaw: .55, pitch: -.02, dist: this.d1(9), time: 1 }); await this.wait(1.0); S.whoosh(1.2, .5); S.boing(90, .4); this.wind?.set(.22); y.set('chute', 7); seatOff = { v: new V3(-1.6, -1, .8) }; this.shot({ yaw: .35, pitch: -.02, dist: this.d1(24), time: 2.0 }); await this.wait(1.2); S.sparkle(6, 6); await this.say('v_jump'); await this.wait(1.6);
   }
-  /** clouds rushing up past us */
-  passing(dt, vz) { this.cq = (this.cq || 0) + dt * 13; const y = this.alt * 1000; while (this.cq > 1) { this.cq--; const a = Math.random() * TAU, r = 16 + Math.random() * 60; this.smoke.emit(Math.cos(a) * r, y - 60 - Math.random() * 40, Math.sin(a) * r, 0, -1.2, 0, 7 + Math.random() * 12, 200 / Math.max(vz, 20) + 1.4, .34, .5, 1.45); } }
   // ---- 8. home again, in a field by the Volga ----
   async do_field() {
     let W; await this.cut(async () => { this.fallOff?.(); this.ejOff?.(); W = await this.village(); });

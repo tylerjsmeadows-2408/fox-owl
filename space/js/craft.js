@@ -52,7 +52,9 @@ function truss(r0, r1, y0, y1, m) { const gs = [], bar = (a, b, r = .05) => { co
 
 // ---- ships from NASA's own models -----------------------------------------------------
 /** the Eagle's skin: gold foil below, thin dull metal above, all of it crumpled */
-function crinkle(m) { m.metalness = 1; m.roughness = 1; m.envMapIntensity = 1.15; m.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vQ;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ=position;'); s.fragmentShader = `varying vec3 vQ;float gd,dk;vec3 fc;
+function crinkle(m, u) { m.metalness = 1; m.roughness = 1; m.envMapIntensity = 1.15; m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = 'varying vec3 vQ;uniform float fold;uniform mat4 toM,toL;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+vQ=position;
+if(fold>.001){vec3 q=(toM*vec4(position,1.)).xyz;bool z=abs(q.z)>abs(q.x);float r=z?abs(q.z):abs(q.x),s=z?sign(q.z):sign(q.x),w=smoothstep(2.30,2.62,r)*(1.-smoothstep(3.2,3.6,q.y)),a=fold*.50*w;vec2 d=vec2(r-2.42,q.y-2.9);r=2.42+cos(a)*d.x+sin(a)*d.y;q.y=2.9-sin(a)*d.x+cos(a)*d.y;if(z)q.z=s*r;else q.x=s*r;transformed=(toL*vec4(q,1.)).xyz;}`); s.fragmentShader = `varying vec3 vQ;float gd,dk;vec3 fc;
 vec3 h33c(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
 vec4 facet(vec3 p){vec3 b=floor(p-.5);float d=9.;vec3 n=vec3(0.);for(int i=0;i<8;i++){vec3 c=b+vec3(float(i&1),float((i>>1)&1),float(i>>2)),h=h33c(c);vec3 w=p-(c+.5+(h-.5)*.8);float q=dot(w,w);if(q<d){d=q;n=h33c(c+17.3)-.5;}}return vec4(n,d);}
 ` + s.fragmentShader.replace('#include <color_fragment>', `vec3 vc=vColor.rgb;float lm=dot(vc,vec3(.33));gd=smoothstep(.12,.30,vc.r-vc.b);dk=(1.-smoothstep(.03,.12,lm))*(1.-gd);float big=1.-smoothstep(.02,.05,fwidth(vQ.x)+fwidth(vQ.y)+fwidth(vQ.z));vec4 f1=facet(vQ/.19),f2=facet(vQ/.07+9.);fc=f1.xyz*.75+f2.xyz*.55*big;
@@ -63,9 +65,31 @@ export async function ship(id) {
   const b = new T.Box3().setFromObject(src), s = b.getSize(new V3()), c = b.getCenter(new V3()), w = new T.Group(); w.add(src);
   if (id === 'csm') { // turn its long side upright
     const ax = s.x > s.y && s.x > s.z ? 'x' : s.z > s.y ? 'z' : 'y'; src.position.sub(c); if (ax === 'x') w.rotation.z = Math.PI / 2; if (ax === 'z') w.rotation.x = -Math.PI / 2; const k = 11.0 / Math.max(s.x, s.y, s.z); w.scale.setScalar(k); w.position.y = 5.5; g.add(w); const e = flame(1.15, 14, { core: '#fff7ea', mid: '#ffd9a0', edge: '#ff9a50' }); e.position.y = .1; g.add(e); g.userData = { fire: (p, a = 0) => e.userData.set(p, a), axis: ax, size: s };
-  } else { const up = src.getObjectByName('ascent'), dn = src.getObjectByName('descent'); up.position.y += 3.05; src.position.set(0, -b.min.y, 0); g.add(w); g.userData = { up, dn, lift: 3.05 }; src.traverse(o => { if (o.isMesh) crinkle(o.material); }); }
+  } else { const up = src.getObjectByName('ascent'), dn = src.getObjectByName('descent'); up.position.y += 3.05; src.position.set(0, -b.min.y, 0); g.add(w); g.updateMatrixWorld(true); const fold = { value: 0 }, none = { value: 0 }; src.traverse(o => { if (o.isMesh) { const M = o.matrixWorld.clone(); crinkle(o.material, { fold: up.getObjectById(o.id) ? none : fold, toM: { value: M }, toL: { value: M.clone().invert() } }); } }); eagle(g, up, dn, fold); }
   return g;
 }
+
+/** the Eagle's moving parts: two engines, a porch above the ladder, and a top half that can fly away on its own */
+function eagle(g, up, dn, fold) {
+  const hot = { core: '#fffaf0', mid: '#ffd9a4', edge: '#ff9550' }, f = flame(.60, 7.5, hot), f2 = flame(.42, 6, hot), half = new T.Group(), dark = std({ color: '#33363c', roughness: .7, metalness: .4 }), st = M.steel(); f.position.y = .5; g.add(f);
+  // porch and handrails: Neil steps from here onto the ladder (which hangs a little to one side)
+  const porch = new T.Group(); porch.add(mesh(new T.BoxGeometry(.82, .05, .95).translate(-.06, 0, 2.52), dark, 3.10)); for (let i = 0; i < 7; i++) porch.add(mesh(new T.BoxGeometry(.80, .02, .035).translate(-.06, 0, 2.12 + i * .13), st, 3.135)); for (const x of [-.45, .33]) { const c = new T.CatmullRomCurve3([[x, 3.12, 2.95], [x, 3.50, 2.94], [x, 3.72, 2.80], [x, 3.74, 2.30], [x, 3.70, 2.05]].map(p => new V3(...p))); porch.add(mesh(new T.TubeGeometry(c, 24, .017, 8), st)); } g.add(porch);
+  const home = { p: up.parent, pos: up.position.clone(), q: up.quaternion.clone(), s: up.scale.clone() }; f2.position.y = 3.62; half.add(f2);
+  g.userData = { up, dn, lift: 3.05, fold, porch, half, fire: p => f.userData.set(p, 0), fireUp: p => f2.userData.set(p, 0),
+    /** the top half on its own, standing where it stood */
+    take() { if (up.parent !== half) { g.updateMatrixWorld(true); const m = g.matrixWorld.clone().invert().multiply(up.matrixWorld); half.add(up); m.decompose(up.position, up.quaternion, up.scale); } half.position.set(0, 0, 0); half.quaternion.identity(); return half; },
+    back() { if (up.parent === half) { home.p.add(up); up.position.copy(home.pos); up.quaternion.copy(home.q); up.scale.copy(home.s); } half.removeFromParent(); f2.userData.set(0); } };
+}
+/** the command ship comes apart: the pointed cabin that goes home, and the long part with the engine. Both keep the ship's own heights */
+export function splitCSM(g) {
+  if (g.userData.cm) return g.userData; let src = null; g.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial && !src) src = o; }); g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), G = src.geometry, P = G.attributes.position, m4 = inv.multiply(src.matrixWorld), v = new V3(), key = new Map(), id = new Int32Array(P.count), ys = [];
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m4); ys[i] = v.y; const k = `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`; if (!key.has(k)) key.set(k, i); id[i] = key.get(k); }
+  const up = Int32Array.from(id, (_, i) => i), find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, ix = G.index ? G.index.array : Uint32Array.from({ length: P.count }, (_, i) => i); for (let i = 0; i < ix.length; i += 3) { const a = find(id[ix[i]]), b = find(id[ix[i + 1]]), c = find(id[ix[i + 2]]); up[b] = a; up[find(c)] = find(a); }
+  const lo = new Map(); for (let i = 0; i < P.count; i++) { const r = find(id[i]); lo.set(r, Math.min(lo.get(r) ?? 99, ys[i])); } const A = [], B = []; for (let i = 0; i < ix.length; i += 3) (lo.get(find(id[ix[i]])) > 7.45 ? A : B).push(ix[i], ix[i + 1], ix[i + 2]);
+  const part = list => { const q = G.clone(); q.setIndex(list); const o = new T.Mesh(q, src.material); o.castShadow = o.receiveShadow = true; const w = new T.Group(); m4.decompose(o.position, o.quaternion, o.scale); w.add(o); return w; }; const cm = part(A), sm = part(B); g.add(cm, sm); src.visible = false; const lid = mesh(new T.CircleGeometry(1.94, 48).rotateX(-Math.PI / 2), M.steel(), 8.12); sm.add(lid); const fl = g.children.find(o => o.material?.isShaderMaterial); if (fl) sm.add(fl); Object.assign(g.userData, { cm, sm }); return g.userData;
+}
+/** the flag they put up on the Moon */
+export const usFlag = () => canvas(512, 282, (g, w) => flag(g, 0, 0, w));
 
 // ---- Vostok ---------------------------------------------------------------------------
 export function vostokShip() {

@@ -7,7 +7,7 @@ const decalCanvas = kind => {
   if (kind === 'yuri') { g.fillStyle = '#c3151b'; g.font = '700 178px "Arial Narrow",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.setTransform(1, 0, 0, 1.18, 256, 132); g.fillText('СССР', 0, 6, 470); }
   else { // left half: flag, right half: name tag
     for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#f7f5ef' : '#b22234'; g.fillRect(8, 60 + i * 10, 240, 10); } g.fillStyle = '#2b3565'; g.fillRect(8, 60, 100, 70); g.fillStyle = '#fff'; for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) { g.beginPath(); g.arc(18 + x * 16, 68 + y * 13.5, 3, 0, 7); g.fill(); }
-    g.fillStyle = '#efeee8'; g.fillRect(268, 92, 236, 62); g.strokeStyle = '#8a8f96'; g.lineWidth = 4; g.strokeRect(268, 92, 236, 62); g.fillStyle = '#1d2a3c'; g.font = '700 34px Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(kind === 'neil' ? 'N. ARMSTRONG' : 'E. ALDRIN', 386, 125, 222);
+    g.fillStyle = '#efeee8'; g.fillRect(268, 92, 236, 62); g.strokeStyle = '#8a8f96'; g.lineWidth = 4; g.strokeRect(268, 92, 236, 62); g.fillStyle = '#1d2a3c'; g.font = '700 34px Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText({ neil: 'N. ARMSTRONG', buzz: 'E. ALDRIN' }[kind] || 'M. COLLINS', 386, 125, 222);
   }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 };
