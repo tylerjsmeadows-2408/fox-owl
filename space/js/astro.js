@@ -6,7 +6,7 @@ const decalCanvas = kind => {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
   if (kind === 'yuri') { g.fillStyle = '#c3151b'; g.font = '700 178px "Arial Narrow",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.setTransform(1, 0, 0, 1.18, 256, 132); g.fillText('СССР', 0, 6, 470); }
   else { // left half: flag, right half: name tag
-    for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#f7f5ef' : '#b22234'; g.fillRect(8, 60 + i * 10, 240, 10); } g.fillStyle = '#2b3565'; g.fillRect(8, 60, 100, 70); g.fillStyle = '#fff'; for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) { g.beginPath(); g.arc(18 + x * 16, 68 + y * 13.5, 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#f7f5ef' : '#b22234'; g.fillRect(8, 60 + i * 10, 240, 10); } g.fillStyle = '#2b3565'; g.fillRect(8, 60, 100, 70); g.fillStyle = '#fff'; for (let y = 0; y < 9; y++) for (let x = y % 2; x < 11; x += 2) { g.beginPath(); g.arc(8 + (x + 1) * 100 / 12, 60 + (y + 1) * 7, 2.6, 0, 7); g.fill(); }
     g.fillStyle = '#efeee8'; g.fillRect(268, 92, 236, 62); g.strokeStyle = '#8a8f96'; g.lineWidth = 4; g.strokeRect(268, 92, 236, 62); g.fillStyle = '#1d2a3c'; g.font = '700 34px Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText({ neil: 'N. ARMSTRONG', buzz: 'E. ALDRIN' }[kind] || 'M. COLLINS', 386, 125, 222);
   }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -56,6 +56,9 @@ const POSE = {
   chute: { arm: [-.3, 0, 1.9], fore: [-.2, 0, .5], thigh: [-.25, 0, .08], shin: [.45, 0, 0] },
 };
 const LR = ['arm', 'fore', 'hand', 'thigh', 'shin', 'foot'];
+const Q = Array.from({ length: 8 }, () => new V3()), X = new V3(), Y = new V3(), Z = new V3(), MB = new T.Matrix4();
+/** a turn that takes y along `dir` and z towards `side` */
+const basis = (dir, side) => { Y.copy(dir).normalize(); Z.copy(side).addScaledVector(Y, -side.dot(Y)).normalize(); X.crossVectors(Y, Z); return new T.Quaternion().setFromRotationMatrix(MB.makeBasis(X, Y, Z)); };
 export class Astro {
   constructor(kind) { this.kind = kind; this.group = new T.Group(); this.t = Math.random() * 9; this.pose = 'stand'; this.w = { stand: 1 }; this.blend = 5; this.look = new T.Vector2(); this.dust = { value: 0 }; this.gait = 0; this.gk = 0; this.ready = this.load(); this.blink = 2; }
   async load() {
@@ -91,6 +94,11 @@ export class Astro {
     if (this.cloth) this.cloth.userData.u.dust.value = this.dust.value;
   }
   update(dt) { this.t += dt; if (this.gk > .01) this.gait += dt * (this.gs || 1); this.apply(dt); }
+  /** put a hand or a foot exactly somewhere in the world; the elbow or knee bends towards pole. Call after update() */
+  reach(limb, side, to, pole, k = 1) {
+    const [a, m, e] = (limb === 'arm' ? ['arm', 'fore', 'hand'] : ['thigh', 'shin', 'foot']).map(n => this.B?.[n + side]); if (!a) return; a.updateWorldMatrix(true, false); const P = Q[0].setFromMatrixPosition(a.matrixWorld), la = m.position.length(), lb = e.position.length(), d = Q[1].copy(to).sub(P), L = clampA(d.length(), Math.abs(la - lb) + .02, la + lb - .004); d.normalize(); const c = clampA((la * la + L * L - lb * lb) / (2 * la * L), -1, 1), p = Q[2].copy(pole).addScaledVector(d, -pole.dot(d)).normalize(), K = Q[3].copy(P).addScaledVector(d, la * c).addScaledVector(p, la * Math.sqrt(1 - c * c)), E = Q[4].copy(P).addScaledVector(d, L);
+    const turn = (b, child, from, at) => { const w = basis(Q[5].copy(at).sub(from), p), r = basis(Q[6].copy(child.position), Q[7].set(0, limb === 'arm' ? -.35 : 0, limb === 'arm' ? -1 : 1)); b.parent.updateWorldMatrix(true, false); const q = b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(w).multiply(r.invert()); if (k < 1) b.quaternion.slerp(q, k); else b.quaternion.copy(q); b.updateWorldMatrix(false, false); }; turn(a, m, P, K); turn(m, e, K, E);
+  }
   /** where a hand is, in the world */
   hand(side, v = new V3()) { const b = this.B?.['hand' + side]; if (!b) return v; b.updateWorldMatrix(true, false); return v.set(side === 'L' ? .03 : -.03, -.08, .02).applyMatrix4(b.matrixWorld); }
 }

@@ -1,6 +1,6 @@
 // The storyteller's stage: a rocket close up, the real Earth far below, and scenes that wait for him to tap.
 import * as T from 'three';
-import { view, grade, R, clock } from './gl.js';
+import { view, grade, R, clock, loading } from './gl.js';
 import { Rig, ease } from './rig.js';
 import { Globe } from './globe.js';
 import { makeStars } from './sky.js';
@@ -47,7 +47,7 @@ export class Cine {
   // ---- flight ----
   fly(dt) { }
   shot(o) { return this.rig.fly({ hop: 0, ...o }); }
-  async cut(f, s = .45) { await this.tween(s, k => { grade.fade = k; }); await f(); await this.wait(.05); this.tween(s * 1.4, k => { grade.fade = 1 - k; }).catch(() => {}); }
+  async cut(f, s = .45) { await this.tween(s, k => { grade.fade = k; }); await f(); for (let i = 0; loading.done < loading.total && i < 150; i++) await new Promise(r => setTimeout(r, 40)); await this.wait(.05); this.tween(s * 1.4, k => { grade.fade = 1 - k; }).catch(() => {}); }
   update(dt) {
     this.t += dt; for (const f of [...this.fns]) f(dt); this.fly(dt);
     if (this.shake > .001) { this.rig.shake = this.shake; } this.rig.update(dt); this.after?.(); const n = this.ncam, b = this.camera; b.quaternion.copy(n.quaternion); if (b.fov !== n.fov) { b.fov = n.fov; b.updateProjectionMatrix(); } b.position.set(0, 0, 0);

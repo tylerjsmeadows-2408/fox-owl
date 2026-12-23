@@ -17,16 +17,28 @@ export class Globe {
 uniform sampler2D xmap;
 #endif
 ${NOISE}${AIR}
+const mat3 ROT=mat3(0.,.80,.60,-.80,.36,-.48,-.60,-.48,.64);
+#ifdef EARTH
+// fair-weather clouds: warped so nothing lines up with a grid, every octave turned a little, fine ones fading with distance
+#define PF(x) (.14+2.1*abs(n3(x)-.5))
+float cum(vec3 p,float kp){p+=(vec3(n3(p*.17+11.),n3(p*.17+23.),n3(p*.17+37.))-.5)*3.2;p=ROT*p;float v=n3(p*.072+2.)*.46;p=ROT*p;v+=n3(p*.18+7.)*.25;p=ROT*p;v+=mix(PF(p*.40+1.),.5,smoothstep(.5,1.7,kp))*.155;p=ROT*p;v+=mix(PF(p*.95+5.),.5,smoothstep(.2,.7,kp))*.085;p=ROT*p;v+=mix(PF(p*2.3+3.),.5,smoothstep(.08,.28,kp))*.05;return v;}
+#endif
 vec4 tx(sampler2D t,vec2 u,vec2 dx,vec2 dy){return texture2DGradEXT(t,u,dx,dy);}
 void main(){vec3 n=normalize(vP),e=rot*n,V=normalize(cameraPosition-vW);vec2 u=vec2(atan(-e.z,e.x)/6.2831853+.5,asin(clamp(e.y,-1.,1.))/3.14159265+.5),w=vec2(fract(u.x+.5)-.5,u.y);vec2 dx=dFdx(u),dy=dFdy(u);if(abs(dx.x)>.4||abs(dy.x)>.4||fwidth(w.x)<fwidth(u.x)){dx=dFdx(w);dy=dFdy(w);}
 vec3 q=e*length(vP);float kp=length(fwidth(q))*.6+1e-4;float mu=max(dot(n,V),0.),sd=dot(n,sun);
 #define OC(L,A,S) if(kp<L){float f=1.-smoothstep(L*.12,L*.5,kp);d+=(n3(q/(L)+S)-.5)*A*f;}
 #ifdef EARTH
+// the Sun's direction along the ground, in the same frame as q (km)
+vec3 S=rot*(sun-n*sd);S/=max(length(S),.05);
 float d=0.;OC(320.,.34,3.1)OC(110.,.30,1.7)OC(38.,.26,5.3)OC(13.,.20,2.2)OC(4.5,.15,7.7)OC(1.5,.11,4.4)
-vec3 g=tx(map,u,dx,dy).rgb;vec4 x=tx(xmap,u,dx,dy),nm=tx(nmap,u,dx,dy);float wa=nm.b;g*=1.+d*.55*(1.-wa);g=mix(g,g*vec3(.55,.75,1.15),wa*.35);
-float c=x.g;float cc=smoothstep(.20,.86,c*1.06+d*(.40+1.1*c*(1.-c)))*cl;float nr=1.-smoothstep(45.,170.,alt);if(nr>0.){float cu=smoothstep(.55,.70,n3(q/13.+2.)*.46+n3(q/5.2+7.)*.30+n3(q/1.9)*.16+n3(q/.7)*.08);cc=max(cc,cu*nr*.92*cl);}float sh=smoothstep(.20,.86,tx(xmap,u+vec2(sun.x,sun.z)*.0016,dx,dy).g*1.06+d*.6)*cl;
-float day=smoothstep(-.06,.22,sd);vec3 sl=thru(sd+.05)*max(sd*1.02+.03,0.)*1.9;vec3 o=g*sl*(1.-.25*sh*(1.-cc));vec3 r=reflect(-V,n);o+=wa*(1.-cc)*sl*vec3(1.,.93,.8)*(pow(max(dot(r,sun),0.),70.)*.42+pow(max(dot(r,sun),0.),12.)*.07);
-vec3 cw=vec3(.98,.99,1.)*(.70+.46*clamp(cc+d*.7,0.,1.))*(sl*.52+vec3(.02,.03,.05)*day);o=mix(o,cw,cc*.94);o+=vec3(1.,.66,.32)*x.r*x.r*3.2*(1.-smoothstep(-.12,.05,sd))*(1.-cc*.8);
+// the photo has one dot every ten kilometres: from low down, coasts and clouds get their ragged edges from noise
+vec2 wu=vec2(0.);if(kp<9.){float f=1.-smoothstep(2.5,9.,kp);vec3 a=ROT*q;wu=vec2(n3(a/26.)-.5,n3(a/26.+9.)-.5)*11.+vec2(n3(a/9.+3.)-.5,n3(a/9.+5.)-.5)*6.;if(kp<2.)wu+=vec2(n3(a/3.1+3.)-.5,n3(a/3.1+5.)-.5)*3.;wu*=f*vec2(1./(40030.*max(.2,cos(asin(clamp(e.y,-1.,1.))))),1./20015.);}
+vec2 uw=u+wu;vec3 g=tx(map,uw,dx,dy).rgb;vec4 x=tx(xmap,u+wu*2.2,dx,dy),nm=tx(nmap,uw,dx,dy);float wa=mix(nm.b,smoothstep(.30,.70,nm.b),1.-smoothstep(3.,12.,kp));g*=1.+d*.55*(1.-wa);g=mix(g,g*vec3(.55,.75,1.15),wa*.35);
+float c=x.g,cc=smoothstep(.20,.86,c*1.06+d*(.40+1.1*c*(1.-c)))*cl,rel=0.,sh=0.;
+if(c>.03){float o=clamp(kp*5.,2.4,60.),b=0.,a=0.;vec3 z=q+S*o;for(int i=0;i<4;i++){float L=i==0?52.:i==1?19.:i==2?7.:2.6;if(kp>L*.5)break;float f=(1.-smoothstep(L*.12,L*.5,kp))*(i==0?.36:i==1?.28:i==2?.13:.05);a+=n3(ROT*q/L+float(i)*3.7)*f;b+=n3(ROT*z/L+float(i)*3.7)*f;}rel=(a-b)*2.6;sh=smoothstep(.20,.86,tx(xmap,u+wu*2.2+vec2(S.x,S.y)*.0004,dx,dy).g*1.06+d*.6)*cl;}
+float nr=1.-smoothstep(60.,210.,alt);if(nr>0.&&kp<5.){float t1=cum(q,kp),t2=cum(q+S*1.5,kp),t3=cum(q+S*3.4,kp),up=(1.-nr)*.24,cu=smoothstep(.545+up,.660+up,t1)*cl*(1.-smoothstep(2.4,5.,kp)*.6);rel=mix(rel,(t1-t2)*5.2+(t1-.66)*1.1,cu*(1.-cc*.6));sh=max(sh,smoothstep(.555,.66,t3)*nr*.9);cc=max(cc,cu*.97);}
+float day=smoothstep(-.06,.22,sd);vec3 sl=thru(sd+.05)*max(sd*1.02+.03,0.)*1.9;vec3 o=g*sl*(1.-.42*sh*(1.-cc));vec3 r=reflect(-V,n);o+=wa*(1.-cc)*sl*vec3(1.,.93,.8)*(pow(max(dot(r,sun),0.),70.)*.42+pow(max(dot(r,sun),0.),12.)*.07);
+float lt=clamp(.80+rel+d*.25+.12*cc,.42,1.32);vec3 cw=mix(vec3(.72,.82,1.),vec3(1.,.985,.96),clamp(lt*1.1-.35,0.,1.))*lt*(sl*.72+vec3(.05,.07,.11)*day);o=mix(o,cw,cc*.96);o+=vec3(1.,.66,.32)*x.r*x.r*3.2*(1.-smoothstep(-.12,.05,sd))*(1.-cc*.8);
 float tau=max(am(mu)-exp(-alt/8.4)*am(max(V.y,0.)),0.);o=o*exp(-BR*tau*.62)+scatter(tau,dot(-V,sun),sd)*.62;float dk=length(cameraPosition-vW);o=mix(o,hz,(1.-exp(-pow(dk/3.6,1.25)))*(1.-smoothstep(.35,3.6,alt))*(1.-.45*smoothstep(.15,.9,alt)));
 #else
 float d=0.;OC(60.,.30,3.1)OC(20.,.26,1.7)OC(7.,.22,5.3)OC(2.4,.18,2.2)OC(.8,.14,7.7)

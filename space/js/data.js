@@ -41,7 +41,7 @@ export const byId = Object.fromEntries(ALL.map(b => [b.id, b]));
 export const moonsOf = id => MOONS.filter(m => m.of === id);
 export const RIBBON = ['sun', ...PLANETS.map(p => p.id)];
 // how many moons each world has (known at the end of 2026); the ones without a map of their own are drawn as specks
-export const MOONCOUNT = { mercury: 0, venus: 0, earth: 1, mars: 2, jupiter: 97, saturn: 274, uranus: 29, neptune: 16, pluto: 5 };
+export const MOONCOUNT = { mercury: 0, venus: 0, earth: 1, mars: 2, jupiter: 115, saturn: 292, uranus: 29, neptune: 16, pluto: 5 };
 
 /** heliocentric position; e: elements, a: size, t: centuries since 2000 plus extra turn */
 export function kepler(p, M_, out) {

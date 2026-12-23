@@ -92,8 +92,8 @@ export const L = {
 
   howmany: ['Давай посчитаем луны!', 'Let\'s count the moons!'],
   nomoons: ['А здесь совсем нет лун.', 'There are no moons here at all.'],
-  m_jupiter: ['И ещё много-много маленьких! Почти сто!', 'And lots and lots of little ones! Almost a hundred!'],
-  m_saturn: ['И ещё очень много маленьких! Больше двухсот!', 'And a great many little ones! More than two hundred!'],
+  m_jupiter: ['И ещё много-много маленьких! Больше ста!', 'And lots and lots of little ones! More than a hundred!'],
+  m_saturn: ['И ещё очень много маленьких! Почти триста!', 'And a great many little ones! Almost three hundred!'],
   m_uranus: ['И ещё много маленьких!', 'And lots of little ones too!'],
   m_neptune: ['И ещё много маленьких!', 'And lots of little ones too!'],
   m_pluto: ['И ещё четыре совсем крошечных!', 'And four more teeny tiny ones!'],

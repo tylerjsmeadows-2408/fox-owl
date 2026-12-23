@@ -51,7 +51,8 @@ export const ui = {
   pulse(id, on = true) { $('#' + id)?.classList.toggle('pulse', on); },
   act(html) { $('#act').innerHTML = html || ''; }, side(html) { $('#side').innerHTML = html || ''; }, right(html) { $('#right').innerHTML = html || ''; },
   caption(t) { const c = $('#cap'); if (t && this.captions) { c.textContent = t; c.classList.add('on'); } else c.classList.remove('on'); },
-  count(n) { const c = $('#count'); c.classList.remove('hide', 'go'); void c.offsetWidth; c.textContent = n; c.classList.add('go'); },
+  /** a big number. in the middle, or smaller at [x, y] so it does not cover what is happening */
+  count(n, at) { const c = $('#count'), p = Array.isArray(at); c.className = p ? 's' : ''; c.style.left = p ? Math.max(80, Math.min(innerWidth - 80, at[0])) + 'px' : ''; c.style.top = p ? Math.max(80, Math.min(innerHeight - 80, at[1])) + 'px' : '';  void c.offsetWidth; c.textContent = n; c.classList.add('go'); },
   uncount() { $('#count').classList.add('hide'); },
   /** point at something. kind: 'tap', or a list of points to slide along */
   hand(kind, x, y) {
