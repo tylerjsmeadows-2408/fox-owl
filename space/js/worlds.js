@@ -21,7 +21,7 @@ uniform sampler2D nmap;uniform float relief;
 uniform sampler2D paint;
 #endif
 #ifdef EARTH
-uniform sampler2D xmap,nmap;uniform float aurora,lights;
+uniform sampler2D xmap,nmap;uniform float aurora,lights,cityK;
 #endif
 #ifdef VEIL
 uniform sampler2D smap;uniform vec3 veilCol;uniform float veil;
@@ -114,7 +114,7 @@ void main(){
   vec3 H=normalize(L+V);float nh=max(dot(N0,H),0.),sp=pow(nh,190.)*.62+pow(nh,30.)*.11;
   float dl=smoothstep(-.05,.2,g)*sh;c*=1.-.5*smoothstep(.1,.9,cs)*(1.-cd);c+=water*sp*dl*vec3(1.,.88,.7)*(1.-cd)*sunK*.6;
   vec3 cc=mix(vec3(1.,.62,.42),vec3(1.),smoothstep(-.02,.3,g))*(pow(max(g*.9+.1,0.),.9)*sunK*.92*sh)*(.82+.18*smoothstep(.2,1.,c0));c=mix(c,cc,cd*.94);
-  float nn=smoothstep(.05,-.17,g);vec2 tw=vUv*vec2(900.,450.);float li=texture2D(xmap,vUv).r;li=li*li*(1.+lights*3.*n3(vec3(tw,time*3.)));emi+=vec3(1.,.63,.27)*li*2.6*nn*(1.-cd*.85);
+  float nn=smoothstep(.05,-.17,g);vec2 tw=vUv*vec2(900.,450.);float li=texture2D(xmap,vUv).r;li=li*li*(1.+lights*3.*n3(vec3(tw,time*3.)));emi+=vec3(1.,.63,.27)*li*2.6*cityK*nn*(1.-cd*.85);
   c+=alb*vec3(.10,.16,.30)*.07*nn;
   float ml=asin(clamp(dot(vO,normalize(vec3(.05,.985,.17))),-1.,1.)),am=abs(ml);float aw=exp(-pow((am-1.19-.03*(n3(vO*5.+time*.2)-.5))*17.,2.));
   float cur=pow(n3(vec3(atan(vO.z,vO.x)*14.,am*3.,time*.55)),2.)*1.8+.15;emi+=mix(vec3(.12,1.,.45),vec3(.65,.2,1.),smoothstep(1.17,1.27,am))*aw*cur*(nn*.35+aurora*(.35+nn)*1.6);
@@ -163,7 +163,7 @@ export class World {
       ...shared, map: { value: tex(id, { lo: true }) }, sq: { value: def.flat || 1 }, axis: { value: new V3(0, 1, 0) }, sunPos: o.sunPos || { value: new V3() }, amb: { value: .03 }, sunK: { value: SUNLIGHT }, glow: { value: 0 }, dim: { value: 1 }, gain: { value: def.gain || 1 },
       occ: { value: noOcc() }, occTint: { value: new V3(id === 'moon' ? .16 : 0, id === 'moon' ? .035 : 0, id === 'moon' ? .015 : 0) },
     };
-    if (id === 'earth') { d.EARTH = 1; d.PAINT = 1; u.nmap = { value: tex('earth_n', { lo: true, linear: true }) }; u.xmap = { value: tex('earth_x', { lo: true, linear: true }) }; u.aurora = { value: 0 }; u.lights = { value: 0 }; }
+    if (id === 'earth') { d.EARTH = 1; d.PAINT = 1; u.nmap = { value: tex('earth_n', { lo: true, linear: true }) }; u.xmap = { value: tex('earth_x', { lo: true, linear: true }) }; u.aurora = { value: 0 }; u.lights = { value: 0 }; u.cityK = { value: 1 }; }
     else if (def.nmap) { d.NMAP = 1; u.nmap = { value: tex(def.nmap, { lo: true, linear: true }) }; u.relief = { value: def.relief || 1 }; }
     if (def.gas) d.GAS = def.gas.toFixed(2);
     if (!def.air && !def.gas) d.AIRLESS = 1;

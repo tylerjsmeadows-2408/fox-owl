@@ -7,13 +7,13 @@ let files = null, token = 0, cur = null, claudeTts = null;
 const bufs = new Map();
 export const ready = fetch(url('voice/voice.json')).then(r => r.ok ? r.json() : null).then(j => { files = j; }).catch(() => {});
 const idx = () => voice.lang === 'ru' ? 0 : 1;
-export const text = k => (L[k] || [k, k])[idx()];
+export const text = (k, lang) => (L[k] || [k, k])[lang ? (lang === 'ru' ? 0 : 1) : idx()];
 
 export function stop() { token++; if (cur) { const c = cur; cur = null; c.stop(); } duck(false); voice.now = null; voice.onend(); }
 /** Say a line. Resolves true when finished, false if something else interrupted it. */
 export function say(key, o = {}) {
   if (Array.isArray(key)) return key.reduce((p, k) => p.then(ok => ok ? say(k, o) : false), Promise.resolve(true));
-  stop(); const my = token, t = text(key); voice.now = key; if (!o.quiet) voice.onsay(t, key);
+  stop(); const my = token, t = text(key, o.lang); voice.now = key; if (!o.quiet) voice.onsay(t, key);
   return new Promise(done => {
     let over = false; const end = ok => { if (over) return; over = true; clearTimeout(guard); if (my === token) { cur = null; voice.now = null; duck(false); voice.onend(); } done(ok && my === token); };
     const guard = setTimeout(() => end(true), 2500 + t.length * 130); // never wait for ever
@@ -24,7 +24,7 @@ export function say(key, o = {}) {
   });
 }
 async function play(key, t, o, my) {
-  const lang = voice.lang, f = files?.[lang]?.[key];
+  const lang = o.lang || voice.lang, f = files?.[lang]?.[key];
   if (f && ctx()) { const b = await load(lang, f[0]); if (b && my === token) { voice.source = 'recorded'; return clip(b, f[1], f[2], o); } }
   if (claudeTts) { try { await claudeTts.speak(t, { language: lang, voice: lang === 'ru' ? 'buttery' : 'airy', rate: .95 }); voice.source = 'claude'; return { stop() { try { claudeTts.stop?.(); } catch {} }, done: Promise.resolve() }; } catch {} }
   return device(t, lang);

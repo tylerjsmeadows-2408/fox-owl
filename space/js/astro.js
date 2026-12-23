@@ -13,21 +13,26 @@ const decalCanvas = kind => {
 };
 // where the pictures sit on the suit: centre, right, up, size, atlas window
 const DEC = { yuri: [[[0, 1.835, .125], [1, 0, 0], [0, .82, -.57], [.150, .070], [0, 0, 1, 1]]], apollo: [[[.378, 1.395, .0], [0, 0, -1], [-.53, .85, 0], [.105, .058], [.015, .22, .485, .77]], [[0, 1.405, .165], [1, 0, 0], [0, 1, 0], [.105, .028], [.515, .38, .985, .65]]] };
+/** flowers and dots on headscarves and skirts */
+const PATTERN = k => `{float an=atan(vB.x,vB.z+.01),id=vColor.a;if(abs(id-.80)<.025){vec2 g=vec2(an*${k === 'rita' ? '4.1' : '3.0'},vB.y*${k === 'rita' ? '34.' : '25.'});g.x+=floor(g.y)*.5;vec2 f=fract(g)-.5;f.x*=${k === 'rita' ? '.82' : '1.'};float d=length(f),w=fwidth(d)+.01;${k === 'rita' ? 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.90,.84),1.-smoothstep(.20-w,.20+w,d));' : 'float a=atan(f.y,f.x),p=.21+.075*cos(a*5.+floor(g.x)*2.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.32,.09),(1.-smoothstep(.36-w,.36+w,d))*step(.55,cos(a*2.+floor(g.x)*1.7)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.045,.05),1.-smoothstep(p-w,p+w,d));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.62,.08),1.-smoothstep(.075-w,.075+w,d));'}}
+if(abs(id-.70)<.025){vec2 g=vec2(an*8.,vB.y*24.);g.x+=floor(g.y)*.5;vec2 f=fract(g)-.5;float d=length(f),w=fwidth(d)+.01;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.82,.92),1.-smoothstep(.15-w,.15+w,d));}}`;
+const FOLK = { yuri: 'yuri', anna: 'anna', rita: 'rita' }, plain = k => k === 'anna' || k === 'rita';
 function clothMat(kind, deq) {
-  const d = DEC[kind === 'yuri' ? 'yuri' : 'apollo'], u = { ...shared, dtex: { value: decalCanvas(kind) }, dust: { value: 0 }, dustC: { value: new T.Color('#6f6c68') }, deq: { value: deq } };
+  const d = plain(kind) ? [] : DEC[kind === 'yuri' ? 'yuri' : 'apollo'], u = { ...shared, dtex: { value: decalCanvas(kind) }, dust: { value: 0 }, dustC: { value: new T.Color('#6f6c68') }, deq: { value: deq } };
   const m = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 }); m.userData.u = u;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); s.vertexShader = 'uniform mat4 deq;varying vec3 vB,vBN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=(deq*vec4(position,1.)).xyz;vBN=normal;');
     const f = v => `vec3(${v.map(x => (+x).toFixed(4)).join(',')})`;
     s.fragmentShader = `varying vec3 vB,vBN;uniform sampler2D dtex;uniform float dust;uniform vec3 dustC;${NOISE}\n` + s.fragmentShader
       .replace('#include <color_fragment>', `diffuseColor.rgb*=vColor.rgb;vec3 bn=normalize(vBN);
+${plain(kind) ? PATTERN(kind) : ''}
 ${d.map(([c, r, up, sz, w]) => { const n = new V3(...r).cross(new V3(...up)).normalize(); return `{vec3 o=vB-${f(c)};vec2 q=vec2(dot(o,normalize(${f(r)}))/${sz[0].toFixed(4)},dot(o,normalize(${f(up)}))/${sz[1].toFixed(4)})+.5;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&dot(bn,${f(n.toArray())})>.25&&abs(dot(o,${f(n.toArray())}))<.09){vec4 t=texture2D(dtex,mix(vec2(${w[0]},${w[1]}),vec2(${w[2]},${w[3]}),q));diffuseColor.rgb=mix(diffuseColor.rgb,t.rgb*(.75+.25*vColor.g),t.a);}}`; }).join('\n')}
 if(dust>0.){float h=(1.-smoothstep(.05,.95,vB.y))*.85+.18;float q=n3(vB*9.)*.6+n3(vB*31.)*.4;diffuseColor.rgb=mix(diffuseColor.rgb,dustC*(.7+.5*q),clamp(h*(.55+q),0.,.92)*dust);}`)
       .replace('#include <emissivemap_fragment>', kind === 'yuri' ? '#include <emissivemap_fragment>\n{float fz=smoothstep(1.575,1.60,vB.y)*(1.-smoothstep(.100,.112,length(vec2(vB.x,vB.z-.005))));totalEmissiveRadiance+=diffuseColor.rgb*fz*.42;}' : '#include <emissivemap_fragment>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vColor.a,.05,1.);')
       .replace('#include <normal_fragment_maps>', `{float fw=length(fwidth(vB));float k=smoothstep(.0022,.0005,fw)*step(.68,vColor.a);if(k>0.){vec3 p=vB*430.;float a=n3(p);vec3 g=vec3(n3(p+vec3(1.2,0.,0.))-a,n3(p+vec3(0.,1.2,0.))-a,n3(p+vec3(0.,0.,1.2))-a);normal=normalize(normal-(viewMatrix*vec4(g,0.)).xyz*.30*k);}}`);
   };
-  m.customProgramCacheKey = () => 'cloth-' + (kind === 'yuri' ? 'y' : 'a'); return m;
+  m.customProgramCacheKey = () => 'cloth-' + (plain(kind) ? kind : kind === 'yuri' ? 'y' : 'a'); return m;
 }
 let eyeT = null; const eyeTex = () => { if (eyeT) return eyeT; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), w = g.createRadialGradient(128, 128, 60, 128, 128, 128); w.addColorStop(0, '#fbf7f1'); w.addColorStop(1, '#d9c3b6'); g.fillStyle = w; g.fillRect(0, 0, 256, 256); const G = (r, f, x = 128, y = 128) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }; G(57, '#2f4a66'); const h = g.createRadialGradient(128, 128, 18, 128, 128, 54); h.addColorStop(0, '#b5cbd6'); h.addColorStop(.55, '#7fa2b8'); h.addColorStop(1, '#4c7391'); G(54, h); G(23, '#08090d'); G(8, '#fff', 146, 106); eyeT = new T.CanvasTexture(c); eyeT.colorSpace = T.SRGBColorSpace; return eyeT; };
 
@@ -44,13 +49,17 @@ const POSE = {
   salute: { arm: [.06, 0, -.44], fore: [-.42, -.45, 0], hand: [0, -.75, 0], armR: [-.45, 0, -.55], foreR: [-1.9, 0, -.55], handR: [0, .3, 0], thigh: [-.03, 0, .03], shin: [.08, 0, 0] },
   hold: { arm: [.06, 0, -.44], fore: [-.42, -.45, 0], hand: [0, -.75, 0], armR: [-1.15, 0, .30], foreR: [-.75, 0, .15], handR: [0, .9, 0], thigh: [-.05, 0, .04], shin: [.1, 0, 0], spine: [.06, 0, 0] },
   dig: { arm: [-.7, 0, -.45], fore: [-.5, 0, 0], thigh: [-.7, 0, .10], shin: [1.05, 0, 0], foot: [-.35, 0, 0], spine: [.75, 0, 0], head: [-.35, 0, 0], drop: .13 },
+  drink: { arm: [.06, 0, -.44], fore: [-.42, -.45, 0], hand: [0, -.75, 0], armR: [-1.05, 0, .10], foreR: [-1.95, 0, -.30], handR: [0, .5, 0], thigh: [-.03, 0, .03], shin: [.08, 0, 0], head: [-.12, 0, 0] },
+  give: { arm: [-1.0, 0, -.25], fore: [-.75, -.2, .1], hand: [0, -.3, 0], thigh: [-.05, 0, .04], shin: [.1, 0, 0], spine: [.12, 0, 0] },
+  dip: { arm: [.1, 0, -.35], fore: [-.5, -.4, 0], hand: [0, -.7, 0], thigh: [-.36, 0, .03], shin: [.62, 0, 0], foot: [-.26, 0, 0], spine: [.14, 0, 0], drop: .055 },
+  shy: { arm: [-.55, 0, .30], fore: [-1.75, 0, .35], hand: [0, -.4, 0], thigh: [-.10, 0, -.02], shin: [.18, 0, 0], spine: [.10, 0, 0], head: [.10, 0, 0] },
   chute: { arm: [-.3, 0, 1.9], fore: [-.2, 0, .5], thigh: [-.25, 0, .08], shin: [.45, 0, 0] },
 };
 const LR = ['arm', 'fore', 'hand', 'thigh', 'shin', 'foot'];
 export class Astro {
   constructor(kind) { this.kind = kind; this.group = new T.Group(); this.t = Math.random() * 9; this.pose = 'stand'; this.w = { stand: 1 }; this.blend = 5; this.look = new T.Vector2(); this.dust = { value: 0 }; this.gait = 0; this.gk = 0; this.ready = this.load(); this.blink = 2; }
   async load() {
-    const src = await model(this.kind === 'yuri' ? 'yuri' : 'apollo'); let sk; src.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; });
+    const src = await model(FOLK[this.kind] || 'apollo'); let sk; src.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; });
     const names = sk.skeleton.bones.map(b => b.name), B = {}; for (const b of sk.skeleton.bones) { const n = new T.Bone(); n.name = b.name; n.position.copy(b.position); B[b.name] = n; } for (const b of sk.skeleton.bones) if (b.parent?.isBone) B[b.parent.name].add(B[b.name]);
     const h0 = sk.skeleton.bones[0], deq = sk.skeleton.boneInverses[0].clone().premultiply(new T.Matrix4().makeTranslation(h0.position)); const skel = new T.Skeleton(names.map(n => B[n]), sk.skeleton.boneInverses); this.B = B; this.root = B.hips; this.y0 = B.hips.position.y; this.body = new T.Group(); this.group.add(this.body); this.body.add(B.hips); B.hips.userData.y = this.y0;
     src.traverse(o => {
@@ -58,7 +67,7 @@ export class Astro {
       if (k === 'cloth') { m = clothMat(this.kind, deq); this.cloth = m; } else if (k === 'metal') m = new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: .28 }); else if (k === 'visor') m = new T.MeshStandardMaterial({ color: '#f0a92c', metalness: 1, roughness: .07, envMapIntensity: 1.25 }); else m = new T.MeshStandardMaterial({ color: '#dfeaff', metalness: 0, roughness: .02, transparent: true, opacity: .13, depthWrite: false, envMapIntensity: 1.2 });
       const c = new T.SkinnedMesh(o.geometry, m); c.userData.keep = 1; c.bindMode = o.bindMode; c.bind(skel, o.bindMatrix); c.frustumCulled = false; c.castShadow = k !== 'glass'; c.receiveShadow = k === 'cloth'; c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); if (k === 'glass') { c.renderOrder = 4; this.glass = c; } if (k === 'visor') this.visor = c; this.body.add(c);
     });
-    if (this.kind === 'yuri') this.eyes();
+    if (plain(this.kind)) for (const k of ['armL', 'armR']) this.B[k].position.x *= .84; if (FOLK[this.kind]) this.eyes(); if (this.kind === 'rita') { this.group.scale.setScalar(.66); this.B.head.scale.setScalar(1.30); for (const e of this.eye) e.scale.setScalar(1.12); }
     this.apply(1); return this;
   }
   eyes() {

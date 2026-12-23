@@ -52,6 +52,7 @@ export const quindar = end => beep(end ? 2475 : 2525, .25, .06);
 export function splash() { if (!ok()) return; const t = now(), g = gain(0, .5), b = filt('lowpass', 3800, .4, g); b.frequency.exponentialRampToValueAtTime(420, t + 1.3); env(g, .02, .7, 1.5, t); noise(t, 1.8, b); boom(.35, 60); }
 export function pop(v = .4) { if (!ok()) return; const t = now(), g = gain(0, .3); env(g, .002, v, .09, t); osc('sine', 260, t, .15, g).frequency.exponentialRampToValueAtTime(900, t + .05); }
 export function step(soft = 1) { if (!ok()) return; const t = now(), g = gain(0, .06), b = filt('lowpass', 520 * soft, .8, g); env(g, .012, .5, .16, t); noise(t, .22, b, .6); }
+export function moo() { if (!ok()) return; const t = now(), g = gain(0, .25), f1 = filt('bandpass', 330, 3, g), f2 = filt('bandpass', 820, 5, g), h = ac.createGain(); h.gain.value = 1.6; h.connect(f1); h.connect(f2); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.55, t + .12); g.gain.setValueAtTime(.55, t + .8); g.gain.exponentialRampToValueAtTime(.001, t + 1.35); const o = osc('sawtooth', 176, t, 1.5, h); o.frequency.linearRampToValueAtTime(214, t + .3); o.frequency.linearRampToValueAtTime(150, t + 1.3); f1.frequency.linearRampToValueAtTime(560, t + .5); f1.frequency.linearRampToValueAtTime(300, t + 1.3); }
 export function fanfare() { [0, 2, 4, 5, 7].forEach((n, i) => setTimeout(() => { chime(note(n + 5), .22, 1.8); pluck(note(n), .2); }, i * 130)); }
 
 /** engines, wind and other sounds that last: returns {set(level), stop()} */

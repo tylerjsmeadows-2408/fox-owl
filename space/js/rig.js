@@ -16,7 +16,7 @@ export class Rig {
     const f = this.fl, goal = this.focus();
     if (f) {
       f.t += dt / f.time; const e = ease(Math.min(1, f.t));
-      this.target.lerpVectors(f.from, goal, e); this.yaw = f.y0 + (f.y1 - f.y0) * e; this.pitch = f.p0 + (f.p1 - f.p0) * e; this.lift = f.l0 + (f.l1 - f.l0) * e;
+      f.off ||= f.from.clone().sub(goal); this.target.copy(goal).addScaledVector(f.off, 1 - e); this.yaw = f.y0 + (f.y1 - f.y0) * e; this.pitch = f.p0 + (f.p1 - f.p0) * e; this.lift = f.l0 + (f.l1 - f.l0) * e;
       this.dist = Math.exp(Math.log(f.d0) + (Math.log(f.d1) - Math.log(f.d0)) * e) * (1 + f.hop * Math.sin(Math.PI * e));
       this.tyaw = this.yaw; this.tpitch = this.pitch; this.tdist = this.dist;
       if (f.t >= 1) { this.fl = null; f.done(); }
