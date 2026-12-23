@@ -1,7 +1,7 @@
 // The storyteller. Recorded lines when we have them, otherwise the device's own voice.
 import { L } from './lines.js';
 import { url } from './gl.js';
-import { duck, ctx, sound, reverb } from './sound.js';
+import { duck, ctx, sound, reverb, voiceBus } from './sound.js';
 export const voice = { lang: 'ru', on: true, now: null, onsay: () => {}, onend: () => {}, source: 'none' };
 let files = null, token = 0, cur = null, claudeTts = null;
 const bufs = new Map();
@@ -26,7 +26,10 @@ export function say(key, o = {}) {
 async function play(key, t, o, my) {
   const lang = o.lang || voice.lang, f = files?.[lang]?.[key];
   if (f && ctx()) { const b = await load(lang, f[0]); if (b && my === token) { voice.source = 'recorded'; return clip(b, f[1], f[2], o); } }
-  if (claudeTts) { try { await claudeTts.speak(t, { language: lang, voice: lang === 'ru' ? 'buttery' : 'airy', rate: .95 }); voice.source = 'claude'; return { stop() { try { claudeTts.stop?.(); } catch {} }, done: Promise.resolve() }; } catch {} }
+  if (claudeTts) {
+    voice.source = 'claude'; let other = null;
+    return { stop() { try { claudeTts.stop(); } catch {} other?.stop(); }, done: claudeTts.speak(t, { language: lang, voice: lang === 'ru' ? 'buttery' : 'airy', rate: .95 }).catch(async () => { if (my === token && (other = await device(t, lang))) await other.done; }) };
+  }
   return device(t, lang);
 }
 async function load(lang, name) { const k = lang + '/' + name; if (!bufs.has(k)) bufs.set(k, fetch(url('voice/' + k)).then(r => r.arrayBuffer()).then(b => ctx().decodeAudioData(b)).catch(() => null)); return bufs.get(k); }
@@ -34,7 +37,7 @@ export const preload = (lang, name) => { if (files && ctx()) load(lang, name); }
 function clip(b, at, dur, o) {
   const a = ctx(), s = a.createBufferSource(), g = a.createGain(); s.buffer = b; g.gain.value = o.vol ?? 1; let tail = g;
   if (o.radio) { const h = a.createBiquadFilter(), l = a.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 480; l.type = 'lowpass'; l.frequency.value = 2700; s.connect(h); h.connect(l); l.connect(g); g.gain.value = 1.5; } else s.connect(g);
-  tail.connect(a.destination); if (o.echo && reverb()) { const w = a.createGain(); w.gain.value = .3; g.connect(w); w.connect(reverb()); }
+  tail.connect(voiceBus()); if (o.echo && reverb()) { const w = a.createGain(); w.gain.value = .3; g.connect(w); w.connect(reverb()); }
   s.start(0, at, dur); return { stop() { try { g.gain.setTargetAtTime(0, a.currentTime, .03); s.stop(a.currentTime + .12); } catch {} }, done: new Promise(r => { s.onended = r; }) };
 }
 let picked = {};

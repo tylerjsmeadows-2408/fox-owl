@@ -54,7 +54,7 @@ const play = $('#play'); const tick = setInterval(() => { const k = loading.tota
 export async function start() {
   if (started) return; started = true; S.unlock(); S.sparkle(7, 3); $('#title').classList.add('off'); V.useClaude(); await V.ready;
   if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
-  input.target = ex; ex.solar.home(3.2); ex.show(); if (document.documentElement.requestFullscreen && !window.claude && matchMedia('(pointer:coarse)').matches) document.documentElement.requestFullscreen().catch(() => {});
+  input.target = ex; ex.solar.home(3.2); ex.show(); if (document.documentElement.requestFullscreen && matchMedia('(pointer:coarse)').matches) document.documentElement.requestFullscreen().catch(() => {});
   if (await V.say('hello') && await V.say('intro') && !ex.solar.at) { ui.handAt('#ribbon [data-id=earth]'); await V.say('pick'); setTimeout(() => ui.nohand(), 900); }
 }
 play.addEventListener('click', start);

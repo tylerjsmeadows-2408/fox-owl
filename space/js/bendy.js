@@ -68,7 +68,7 @@ export default class Bendy {
     const g = this.ground(p.x, p.y), m = f.m, dt = Math.max(.008, this.t - f.t || .016); const vx = (g.x - f.x) / dt, vz = (g.z - f.z) / dt; m.vx = m.vx * .55 + vx * .45; m.vz = m.vz * .55 + vz * .45; f.x = m.x = g.x; f.z = m.z = g.z; f.t = this.t;
   }
   up(p) {
-    const f = this.fingers.get(p.id); if (!f) return; this.fingers.delete(p.id); if (f.b) { this.drop(f.b); return; } const m = f.m; m.held = 0; const v = Math.hypot(m.vx, m.vz);
+    const f = this.fingers.get(p.id); if (!f) return; this.fingers.delete(p.id); if (f.b) { if (p.y > innerHeight * .90) { S.pop(); this.remove(f.b); } else this.drop(f.b); return; } const m = f.m; m.held = 0; const v = Math.hypot(m.vx, m.vz);
     if (p.far < 16 || v < 1.5 || this.t - f.t > .15) { m.vx = m.vz = 0; this.did('drop'); }
     else { // a push that will go round nicely: not too slow, not so fast that it flies off
       const c = this.main(m.x, m.z); if (c) { const dx = m.x - c.x, dz = m.z - c.z, r2 = dx * dx + dz * dz, s = KIND[c.k].s, vc = Math.sqrt(G * c.m * r2 / Math.pow(r2 + s * s, 1.5)), want = Math.max(.72 * vc, Math.min(1.22 * vc, v)); m.vx *= want / v; m.vz *= want / v; } else { const want = Math.min(16, v); m.vx *= want / v; m.vz *= want / v; }

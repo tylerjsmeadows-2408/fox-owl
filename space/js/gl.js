@@ -151,7 +151,9 @@ export function freeTex(name, o = {}) {
 }
 
 // ---- models ---------------------------------------------------------------------------
-const gltf = new GLTFLoader(); gltf.setMeshoptDecoder(MeshoptDecoder);
+// pictures inside a model: read through an <img>, because some places (Claude's own page frame) do not let a page fetch() a blob
+class Pic extends T.Loader { load(u, ok, _, no) { const i = new Image(); i.onload = () => createImageBitmap(i, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).then(ok, no); i.onerror = no; i.src = u; return i; } } Pic.prototype.isImageBitmapLoader = true;
+const gltf = new GLTFLoader(); gltf.setMeshoptDecoder(MeshoptDecoder); gltf.register(p => { p.textureLoader = new Pic(); return { name: 'pic' }; });
 const models = new Map();
 export function model(name) {
   if (!models.has(name)) models.set(name, new Promise((ok, no) => gltf.load(url('models/' + name + '.glb'), g => ok(g.scene), undefined, no)));

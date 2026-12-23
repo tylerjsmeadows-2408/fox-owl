@@ -1,11 +1,13 @@
 // All sounds are made here with Web Audio: no files to load.
-let ac, out, fx, mus, rev, comp, noiseBuf;
+let ac, out, fx, mus, rev, comp, lim, noiseBuf;
 export const sound = { on: true, music: true, ready: false };
 const now = () => ac.currentTime;
 export function unlock() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   try { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch { return; }
-  comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(ac.destination);
+  comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
+  // never crackle: loud peaks are rounded off instead of cut
+  lim = ac.createGain(); lim.gain.value = .5; const ws = ac.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2, m = Math.abs(x); cv[i] = Math.sign(x) * (m < .6 ? m : .6 + .36 * Math.tanh((m - .6) / .36)); } ws.curve = cv; lim.connect(ws); ws.connect(ac.destination); comp.connect(lim);
   out = ac.createGain(); out.gain.value = sound.on ? .9 : 0; out.connect(comp);
   fx = ac.createGain(); fx.connect(out); mus = ac.createGain(); mus.gain.value = 0; mus.connect(out);
   rev = ac.createConvolver(); const L = ac.sampleRate * 3.4, b = ac.createBuffer(2, L, ac.sampleRate);
@@ -15,7 +17,7 @@ export function unlock() {
   if (ac.state === 'suspended') ac.resume();
   sound.ready = true; startMusic();
 }
-export const ctx = () => ac; export const fxBus = () => fx; export const reverb = () => rev;
+export const ctx = () => ac; export const voiceBus = () => lim; export const fxBus = () => fx; export const reverb = () => rev;
 export function setSound(on) { sound.on = on; if (out) out.gain.setTargetAtTime(on ? .9 : 0, now(), .05); }
 export function setMusic(on) { sound.music = on; if (mus) mus.gain.setTargetAtTime(on ? level : 0, now(), .6); }
 let level = .5;

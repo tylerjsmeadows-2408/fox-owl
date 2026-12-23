@@ -74,7 +74,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #count.go{animation:count .95s cubic-bezier(.2,1.4,.4,1)}
 #title{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5vmin;background:radial-gradient(circle at 50% 60%,rgba(3,5,18,.10),rgba(3,5,18,.72));transition:opacity .7s;text-align:center}
 #title.off{opacity:0;pointer-events:none}
-#title h1{margin:0;font-size:clamp(56px,20vmin,200px);line-height:1;letter-spacing:.09em;text-indent:.09em;text-shadow:0 0 50px rgba(110,160,255,.85),0 4px 24px rgba(0,0,0,.7)}
+#title h1{margin:0;font-size:min(clamp(56px,20vmin,200px),14.5vw);line-height:1;letter-spacing:.09em;text-indent:.09em;text-shadow:0 0 50px rgba(110,160,255,.85),0 4px 24px rgba(0,0,0,.7)}
 #play{--b:clamp(110px,28vmin,240px)}
 #play svg.i{width:46%;height:46%;fill:#fff;stroke:#fff;margin-left:8%}
 #play.wait{opacity:.55}
