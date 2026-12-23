@@ -82,7 +82,7 @@ export class Solar {
     let yaw, pitch = .22, dist = r * (w.def.rings ? 7.4 : isSun ? 3.6 : w.def.moon ? 4.3 : 4.6);
     if (view.aspect < 1) dist *= 1.25 / view.aspect;
     if (isSun) { yaw = this.rig.yaw; pitch = .1; }
-    else if (w.parent) { const away = tmp2.copy(w.wpos).sub(w.parent.wpos).normalize(); const d = sun.clone().multiplyScalar(1.05).addScaledVector(away, .95); if (d.length() < .35) d.copy(sun).addScaledVector(tmp3.set(-sun.z, 0, sun.x), .5); d.normalize(); yaw = Math.atan2(d.x, d.z) + .38; pitch = Math.max(-.2, Math.min(.5, Math.asin(d.y) * .5 + .12)); }
+    else if (w.parent) { const away = tmp2.copy(w.wpos).sub(w.parent.wpos).normalize(); const d = sun.clone().multiplyScalar(1.05).addScaledVector(away, id === 'moon' ? -1.3 : .95); if (d.length() < .35) d.copy(sun).addScaledVector(tmp3.set(-sun.z, 0, sun.x), .5); d.normalize(); yaw = Math.atan2(d.x, d.z) + .38; pitch = Math.max(-.2, Math.min(.5, Math.asin(d.y) * .5 + .12)); }
     else yaw = Math.atan2(sun.x, sun.z) - (w.def.rings ? .62 : .72);
     if (id === 'saturn') pitch = .34; if (id === 'uranus') pitch = .16;
     const far = Math.min(1, w.wpos.distanceTo(this.rig.target) / 60);

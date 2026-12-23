@@ -5,7 +5,7 @@ import { ui } from './ui.js';
 import * as V from './voice.js';
 import * as S from './sound.js';
 import { Explore } from './explore.js';
-import { grownups, prefs, save } from './grown.js';
+import { grownups, offline, prefs, save } from './grown.js';
 
 const $ = s => document.querySelector(s);
 resize();
@@ -50,7 +50,7 @@ ex.solar.rig.dist = ex.solar.rig.tdist = 190; ex.solar.rig.drift = .03; ex.solar
 requestAnimationFrame(frame);
 
 // ---- title ----
-const play = $('#play'); const tick = setInterval(() => { const k = loading.total ? loading.done / loading.total * 100 : 0; play.style.setProperty('--k', k); if (k >= 100) { clearInterval(tick); play.classList.remove('wait'); play.classList.add('pulse'); } }, 120);
+const play = $('#play'); const tick = setInterval(() => { const k = loading.total ? loading.done / loading.total * 100 : 0; play.style.setProperty('--k', k); if (k >= 100) { clearInterval(tick); if (!DEBUG) offline.start(); play.classList.remove('wait'); play.classList.add('pulse'); } }, 120);
 export async function start() {
   if (started) return; started = true; S.unlock(); S.sparkle(7, 3); $('#title').classList.add('off'); V.useClaude(); await V.ready;
   if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
@@ -61,4 +61,3 @@ play.addEventListener('click', start);
 document.addEventListener('visibilitychange', () => { if (document.hidden) V.stop(); });
 window.app = { get cur() { return cur; }, get scene() { return cur; }, go, start, ex, solar: ex.solar, tricks: ex.tricks, view, grade, clock, loading, R, ui, V, places, step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) { clock.value += dt; cur.update(dt); } render(cur.scene, cur.camera, clock.value, cur.over); } };
 import('three').then(T => { window.app.T = T; });
-if (!DEBUG && !window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

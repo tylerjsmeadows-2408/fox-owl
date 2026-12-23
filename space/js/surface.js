@@ -67,7 +67,7 @@ export default class Surface extends Cine {
     // people
     this.grains = new Grains(700, { size: .035, g: this.g, drag: this.air ? 1.6 : 0 }); this.near.add(this.grains.mesh); this.smoke = new Smoke(300, { drag: this.air ? 1.1 : .02, g: 0, lit: this.air ? s.c3 : '#ffffff', dark: this.air ? s.c1 : '#8794aa' }); this.smoke.u.sun.value.copy(sun); this.near.add(this.smoke.mesh);
     this.prints = world === 'earth' ? null : new Prints(this.land, 240, { k: world === 'venus' ? .16 : ['europa', 'enceladus', 'pluto', 'triton'].includes(world) ? .34 : .5 }); this.hero = new Astro(voice.lang === 'ru' ? 'yuri' : 'neil'); this.w = new Walker(this.hero, this.land, { g: this.g, grains: this.grains, smoke: this.air ? this.smoke : null, prints: this.prints, solid: [[...PARK, 3.1]] }); this.w.onstep = n => this.stepped(n); this.w.onjump = j => this.leapt(j); this.near.add(this.hero.group); this.hero.group.visible = false;
-    await this.hero.ready; if (!this.air) this.hero.dust.value = 0; await this.park(ship, from); if (!this.alive) return; FXC[s.fx]?.start?.(this);
+    await this.hero.ready; if (!this.air) this.hero.dust.value = 0; await this.park(ship, from); if (!this.alive) return; FXC[s.fx]?.start?.(this); this.fxOn = true;
     this.rig.focus = () => this.eye3; this.eye3 = new V3(); Object.assign(this.rig, { min: 2.6, max: 70, pmin: -.22, pmax: 1.2 }); this.free = false; this.look = 2.05; this.jumps = 0; this.idle = 0; this.hints = 0;
     if (prefs.flags?.[world]) this.plant(2.6, 1.6, true);
     if (from === 'launch') this.run(() => this.landing()); else this.run(() => this.arrive());
@@ -99,7 +99,7 @@ export default class Surface extends Cine {
   down(p) { super.down(p); this.idle = 0; ui.nohand(); }
   tapped(p) {
     if (!this.free) return false; this.idle = 0; ui.nohand(); pt.set(p.x / innerWidth * 2 - 1, 1 - p.y / innerHeight * 2); ray.setFromCamera(pt, this.ncam); const o = ray.ray, c = tmp.copy(this.w.pos); c.y += .95; if (o.distanceSqToPoint(c) < 1.0) { this.hop(); return true; }
-    if (FXC[this.s.fx]?.tap?.(this, o)) return true; const h = this.land.pick(o); if (!h) { if (this.body && o.direction.dot(tmp.copy(this.bodyP).normalize()) > .94) { this.body.swing = (this.body.swing || 0) + 2.4; S.whoosh(1, .15); S.sparkle(4, 8); } else S.sparkle(3, 9); return true; }
+    if (this.fxOn && FXC[this.s.fx]?.tap?.(this, o)) return true; const h = this.land.pick(o); if (!h) { if (this.body && o.direction.dot(tmp.copy(this.bodyP).normalize()) > .94) { this.body.swing = (this.body.swing || 0) + 2.4; S.whoosh(1, .15); S.sparkle(4, 8); } else S.sparkle(3, 9); return true; }
     const d = Math.hypot(h.x, h.z); if (d > 46) h.multiplyScalar(46 / d); S.bubble(420, .16); this.mark(h.x, h.z); this.w.goTo(h.x, h.z); return true;
   }
   /** a soft shadow right under him: it shows how high he is */
@@ -118,13 +118,13 @@ export default class Surface extends Cine {
   // ---- every frame ----
   update(dt) {
     super.update(dt); const w = this.w; if (!w) return; w.update(dt); if (this.gw && this.gh?.group.visible) this.gw.update(dt); if (this.free) { const e = this.eye3, hi = w.up; tmp.copy(w.pos); tmp.y = w.y + this.look + hi * .46; e.lerp(tmp, 1 - Math.exp(-dt * 5)); if (hi > .9 && !this.rig.fl) { this.zz ||= this.rig.tdist; this.rig.tdist = Math.max(this.zz, Math.min(68, this.zz + hi * 1.15)); } else if (this.zz && hi < .5) { this.rig.tdist = this.zz; this.zz = 0; } this.focus.set(w.x, w.y, w.z); if (w.st) this.still = 0; else if ((this.still = (this.still || 0) + dt) > .9 && this.still < 1.2 && !this.busyF) w.ty = this.rig.yaw; }
-    if (this.rt > 0) { this.rt -= dt * 1.4; this.ring.material.opacity = Math.max(0, this.rt); this.ring.scale.setScalar(1.5 - this.rt * .6); } this.under(); this.grains.update(dt); this.smoke.update(dt, this.ncam); this.body?.update(dt); FXC[this.s.fx]?.update?.(this, dt);
+    if (this.rt > 0) { this.rt -= dt * 1.4; this.ring.material.opacity = Math.max(0, this.rt); this.ring.scale.setScalar(1.5 - this.rt * .6); } this.under(); this.grains.update(dt); this.smoke.update(dt, this.ncam); this.body?.update(dt); if (this.fxOn) FXC[this.s.fx]?.update?.(this, dt);
     if (this.free && !voice.now) { this.idle += dt; if (this.idle > 13) { this.idle = 0; const i = this.hints++ % 3; if (i === 0) this.run(async () => { await this.say('sh_walk'); const h = innerHeight; ui.hand('tap', innerWidth * .66, h * .78); await this.wait(1.6); }); else if (i === 1 && !this.flag) this.run(async () => { await this.say('sh_flag'); ui.handAt('#flagb'); await this.wait(1.6); }); else this.run(async () => { await this.say('sh_hop'); this.pointHero(); await this.wait(1.6); }); } }
   }
   /** never let the camera sink into the hills */
   after() { const c = this.ncam, y = this.land?.height(c.position.x, c.position.z); if (y !== undefined && c.position.y < y + .35) { c.position.y = y + .35; c.lookAt(this.rig.target); c.updateMatrixWorld(); } }
   relang() { const h = this.hero; if (!this.free) return super.relang(); const a = new Astro(voice.lang === 'ru' ? 'yuri' : 'neil'); a.ready.then(() => { if (!this.alive) return; h.group.removeFromParent(); this.hero = this.w.a = a; this.near.add(a.group); a.set('wave', 9); this.gh = null; setTimeout(() => this.hero === a && a.set('stand', 4), 1600); }); }
-  exit() { super.exit(); ui.right(''); this.body?.detail(false); FXC[this.s?.fx]?.stop?.(this); }
+  exit() { super.exit(); ui.right(''); this.body?.detail(false); if (this.fxOn) FXC[this.s?.fx]?.stop?.(this); this.fxOn = false; }
 }
 /** the Sun as a small fierce disc with a glow */
 export function sunDisc(dir, deg) { const g = new T.Group(), d = 5000, r = Math.max(.12, deg / 2) * Math.PI / 180 * d, k = Math.min(1.6, .55 + deg); const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, uniforms: { r: { value: r / (d * .30 * k) } }, vertexShader: 'varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform float r;void main(){float q=length(v);if(q>1.)discard;float a=atan(v.y,v.x);float s=smoothstep(r*1.06,r*.94,q);float g=pow(max(0.,1.-q),3.5)*.22+exp(-q*q/(r*r)*.35)*.9;float ray=pow(abs(cos(a*3.+.4)),60.)*exp(-q*7.)*.5+pow(abs(cos(a*2.+1.)),160.)*exp(-q*5.)*.35;gl_FragColor=vec4(vec3(1.,.96,.88)*(s*14.+(g+ray)*pow(1.-q,1.5)*1.6),1.);}' })); m.scale.setScalar(d * .30 * k); g.position.copy(dir).multiplyScalar(d); m.lookAt(0, 0, 0); g.add(m); g.lookAt(0, 0, 0); m.rotation.set(0, 0, 0); m.renderOrder = -3; m.frustumCulled = false; return g; }
