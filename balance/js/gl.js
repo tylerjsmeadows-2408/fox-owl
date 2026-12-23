@@ -122,6 +122,14 @@ const base = new URL('../', import.meta.url);
 export const url = p => new URL(p, base).href;
 const cache = new Map();
 export const loading = { total: 0, done: 0 };
+// Claude's own page frame hands no .glb or .hdr file to a page, so the copy made for it carries them as text (tools/make-page.mjs)
+const packed = !!document.querySelector('meta[name=packed]');
+/** The bytes of a model or a sky */
+async function bytes(p) {
+  const r = await fetch(url(packed ? p + '.json' : p)); if (!r.ok) throw Error(r.status + ' ' + p); if (!packed) return r.arrayBuffer();
+  const t = await r.json(); if (Uint8Array.fromBase64) return Uint8Array.fromBase64(t).buffer;
+  const c = atob(t), d = new Uint8Array(c.length); for (let i = 0; i < d.length; i++) d[i] = c.charCodeAt(i); return d.buffer;
+}
 /** Load a picture as a texture. The texture is returned at once and fills in when ready. */
 export function tex(name, o = {}) {
   const key = name + (o.linear ? '|l' : ''); if (cache.has(key)) return cache.get(key);
@@ -150,7 +158,7 @@ let pm = null; const lights = new Map();
 /** light_<name>.hdr turned round by `turn` (fraction of a full circle), as an environment map */
 export function skyLight(name, turn = 0) {
   const key = name + turn.toFixed(4); if (lights.has(key)) return lights.get(key); loading.total++;
-  const p = fetch(url(`tex/light_${name}.hdr`)).then(r => r.arrayBuffer()).then(b => {
+  const p = bytes(`tex/light_${name}.hdr`).then(b => {
     const W = 256, H = 128, d = new Uint8Array(b, b.byteLength - W * H * 4), f = new Uint16Array(W * H * 4), s = Math.round(turn * W), half = T.DataUtils.toHalfFloat, one = half(1);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, j = ((H - 1 - y) * W + ((x + s) % W + W) % W) * 4, k = Math.pow(2, d[i + 3] - 136); f[j] = half(d[i] * k); f[j + 1] = half(d[i + 1] * k); f[j + 2] = half(d[i + 2] * k); f[j + 3] = one; }
     const t = new T.DataTexture(f, W, H, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true;
@@ -165,7 +173,7 @@ class Pic extends T.Loader { load(u, ok, _, no) { const i = new Image(); i.onloa
 const gltf = new GLTFLoader(); gltf.setMeshoptDecoder(MeshoptDecoder); gltf.register(p => { p.textureLoader = new Pic(); return { name: 'pic' }; });
 const models = new Map();
 export function model(name) {
-  if (!models.has(name)) { loading.total++; models.set(name, new Promise((ok, no) => gltf.load(url('models/' + name + '.glb'), g => ok(g.scene), undefined, no)).finally(() => { loading.done++; })); }
+  if (!models.has(name)) { loading.total++; models.set(name, bytes(`models/${name}.glb`).then(b => gltf.parseAsync(b, '')).then(g => g.scene).finally(() => { loading.done++; })); }
   return models.get(name);
 }
 

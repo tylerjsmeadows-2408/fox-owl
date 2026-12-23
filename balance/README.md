@@ -25,5 +25,6 @@ Plain JavaScript modules, no build step. Serve the folder and open it: `python3 
 - `js/play.js`: the balance that all machines share. `js/bridge.js`, `crane.js`, `rocket.js`, `ferry.js`: the machines.
 - `tools/make-voice.py`: records the lines and packs them into `voice/`.
 - `tools/make-sw.mjs`: refreshes the list of files for offline use. **Run it after every change.**
+- `tools/make-page.mjs <empty folder>`: makes the copy for a private claude.ai page. That page may not load `.glb` and `.hdr` files, so the copy carries them as text.
 
 Models, skies, fonts and voices: see `js/credits.js`. The Russian voice may not be used commercially.

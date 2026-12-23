@@ -50,10 +50,10 @@ function begin() { started = true; S.unlock(); $('#title').classList.add('off');
 export async function start() { if (started) return; begin(); S.sparkle(6, 3); input.target = home.touch || home; await V.ready; home.enter({ first: true }); }
 play.addEventListener('click', start);
 // the screen stays on while somebody plays; five minutes after the last touch the tablet may go to sleep as usual
-let lock = null;
+let lock = null; const mayWake = !!navigator.wakeLock && document.featurePolicy?.allowsFeature?.('screen-wake-lock') !== false; // inside another page it is often not allowed
 function awake() {
   const on = started && !document.hidden && performance.now() - input.last < 300000;
-  if (on && !lock && navigator.wakeLock) { const mine = lock = {}; navigator.wakeLock.request('screen').then(l => { mine.l = l; l.addEventListener('release', () => { if (lock === mine) lock = null; }); if (lock !== mine) l.release(); }).catch(() => { if (lock === mine) lock = null; }); }
+  if (on && !lock && mayWake) { const mine = lock = {}; navigator.wakeLock.request('screen').then(l => { mine.l = l; l.addEventListener('release', () => { if (lock === mine) lock = null; }); if (lock !== mine) l.release(); }).catch(() => { if (lock === mine) lock = null; }); }
   if (!on && lock) { lock.l?.release().catch(() => {}); lock = null; }
 }
 setInterval(awake, 15000); addEventListener('pointerdown', () => { if (!lock) setTimeout(awake, 0); }, true); document.addEventListener('visibilitychange', awake);
