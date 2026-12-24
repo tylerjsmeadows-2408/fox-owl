@@ -1,30 +1,69 @@
 // All sounds are made here with Web Audio: no files to load.
-let ac, out, fx, bed, mus, rev, comp, lim, noiseBuf;
-export const sound = { on: true, music: true, ready: false };
+let ac, out, fx, bed, mus, rev, comp, lim, noiseBuf, impulse;
+export const sound = { on: true, music: true, ready: false, built: 0 };
 const now = () => ac.currentTime;
+/** iPhone or iPad: there the ring switch silences web sound, but not what an <audio> element plays */
+export const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let hush = null, stuck = false, seen = -1, still = 0, born = 0;
+/** the first touch starts the sound */
 export function unlock() {
-  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  if (apple && !hush) { // an endless silent recording makes iOS treat us like a film or an audiobook, which may be heard in silent mode
+    try { navigator.audioSession.type = 'playback'; } catch {}
+    hush = new Audio(URL.createObjectURL(wav(new Float32Array(44100), 44100))); hush.loop = true; hush.disableRemotePlayback = true; hush.play().catch(() => {});
+  }
+  if (ac) wake(); else build();
+}
+/** Runs at every touch. A call, an alarm, another app, the lock screen or unplugged headphones can stop the sound: start it again, and if it will not start, build it anew. */
+export function wake(e) {
+  if (!ac || (!e && document.hidden)) return; if (hush?.paused) hush.play().catch(() => {});
+  if (stuck || ac.state === 'closed') build(); else if (ac.state !== 'running') ac.resume().catch(() => {});
+}
+for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, wake, true);
+for (const e of ['pageshow', 'focus']) addEventListener(e, () => wake());
+document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) { ac.suspend().catch(() => {}); hush?.pause(); } else wake(); });
+// does the sound clock run? if it stands still for two seconds while the screen is on, resuming does not help: build it anew
+setInterval(() => {
+  if (!ac || document.hidden) { still = 0; return; } const t = ac.currentTime; if (t !== seen) { seen = t; still = 0; stuck = false; return; }
+  still++; if (ac.state !== 'running') { if (still % 4 === 1) ac.resume().catch(() => {}); if (still > 4) stuck = true; } else if (still === 4 && performance.now() - born > 20000) build(); else if (still > 4) stuck = true;
+}, 500);
+/** in a few words, for the grown-ups' panel */
+export const status = () => ac ? `${ac.state}${stuck ? ' (stuck)' : ''}, ${ac.sampleRate} Hz, started ${sound.built}×` : 'not started yet';
+/** is the sound engine really running? gives it a moment to wake up */
+export async function running(ms = 700) {
+  for (const end = performance.now() + ms; ;) { if (ac?.state === 'running' && !stuck) return true; if (!ac || performance.now() > end) return false; wake(); await new Promise(r => setTimeout(r, 70)); }
+}
+/** a plain sound file made from samples */
+export function wav(x, rate) {
+  const d = new DataView(new ArrayBuffer(44 + x.length * 2)), w = (at, t) => { for (let i = 0; i < t.length; i++) d.setUint8(at + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); d.setUint32(4, 36 + x.length * 2, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, rate, true); d.setUint32(28, rate * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, x.length * 2, true);
+  for (let i = 0; i < x.length; i++) d.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true); return new Blob([d], { type: 'audio/wav' });
+}
+function build() {
+  const old = ac; stuck = false; still = 0;
   try { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch { return; }
+  if (old) { old.onstatechange = null; try { old.close().catch(() => {}); } catch {} } sound.built++; born = performance.now(); _rm = null;
   comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
   // never crackle: loud peaks are rounded off instead of cut
   lim = ac.createGain(); lim.gain.value = .5; const ws = ac.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2, m = Math.abs(x); cv[i] = Math.sign(x) * (m < .6 ? m : .6 + .36 * Math.tanh((m - .6) / .36)); } ws.curve = cv; lim.connect(ws); ws.connect(ac.destination); comp.connect(lim);
   out = ac.createGain(); out.gain.value = sound.on ? .9 : 0; out.connect(comp);
   fx = ac.createGain(); fx.connect(out); mus = ac.createGain(); mus.gain.value = 0; mus.connect(out);
-  rev = ac.createConvolver(); const L = ac.sampleRate * 3.4, b = ac.createBuffer(2, L, ac.sampleRate);
-  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / L; lp += ((Math.random() * 2 - 1) - lp) * (.65 - .55 * t); d[i] = lp * Math.pow(1 - t, 2.6); } }
-  rev.buffer = b; const rg = ac.createGain(); rg.gain.value = .55; rev.connect(rg); rg.connect(out);
+  const L = ac.sampleRate * 3.4, b = impulse?.sampleRate === ac.sampleRate ? impulse : ac.createBuffer(2, L, ac.sampleRate); rev = ac.createConvolver();
+  if (b !== impulse) for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / L; lp += ((Math.random() * 2 - 1) - lp) * (.65 - .55 * t); d[i] = lp * Math.pow(1 - t, 2.6); } }
+  impulse = rev.buffer = b; const rg = ac.createGain(); rg.gain.value = .55; rev.connect(rg); rg.connect(out);
   bed = ac.createGain(); bed.connect(fx); const bw = ac.createGain(); bw.gain.value = .32; bed.connect(bw); bw.connect(rev); // engines and wind, with their echo: these make room for the voice
-  const N = ac.sampleRate * 3; noiseBuf = ac.createBuffer(1, N, ac.sampleRate); const n = noiseBuf.getChannelData(0); for (let i = 0; i < N; i++) n[i] = Math.random() * 2 - 1;
-  if (ac.state === 'suspended') ac.resume();
-  sound.ready = true; startMusic();
+  if (!noiseBuf) { const N = ac.sampleRate * 3; noiseBuf = ac.createBuffer(1, N, ac.sampleRate); const n = noiseBuf.getChannelData(0); for (let i = 0; i < N; i++) n[i] = Math.random() * 2 - 1; }
+  const me = ac; ac.onstatechange = () => { if (ac !== me) return; if (me.state === 'running') again(); else if (!document.hidden) setTimeout(wake, 300); };
+  if (ac.state !== 'running') ac.resume().catch(() => {});
+  sound.ready = true; startMusic(); for (const r of lasting) r.start();
 }
 export const ctx = () => ac; export const voiceBus = () => lim; export const fxBus = () => fx; export const reverb = () => rev;
-export function setSound(on) { sound.on = on; if (out) out.gain.setTargetAtTime(on ? .9 : 0, now(), .05); }
-export function setMusic(on) { sound.music = on; if (mus) mus.gain.setTargetAtTime(on ? level : 0, now(), .6); }
+export function setSound(on) { sound.on = on; if (!out) return; out.gain.setTargetAtTime(on ? .9 : 0, now(), .05); if (on) { wake(); again(); } }
+/** music at once, not only when the next chord is due (unless one is still sounding) */
+const again = () => { if (performance.now() - mAt > 7000) startMusic(); };
+export function setMusic(on) { sound.music = on; if (!mus) return; mus.gain.setTargetAtTime(on ? level : 0, now(), .6); if (on) again(); }
 let level = .5;
 /** soften everything else while someone is talking */
 export function duck(on) { if (!ac) return; mus.gain.setTargetAtTime(sound.music ? (on ? level * .42 : level) : 0, now(), on ? .12 : .7); fx.gain.setTargetAtTime(on ? .55 : 1, now(), on ? .1 : .5); bed.gain.setTargetAtTime(on ? .22 : 1, now(), on ? .1 : .6); }
-addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? ac.suspend() : ac.resume(); });
 
 function env(g, a, peak, d, t = now(), curve = 1) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d * curve); }
 function osc(type, f, t, dur, dest) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.connect(dest); o.start(t); o.stop(t + dur); return o; }
@@ -50,13 +89,26 @@ export function splash() { if (!ok()) return; const t = now(), g = gain(0, .5), 
 export function pop(v = .4) { if (!ok()) return; const t = now(), g = gain(0, .3); env(g, .002, v, .09, t); osc('sine', 260, t, .15, g).frequency.exponentialRampToValueAtTime(900, t + .05); }
 export function fanfare() { [0, 2, 4, 5, 7].forEach((n, i) => setTimeout(() => { chime(note(n + 5), .22, 1.8); pluck(note(n), .2); }, i * 130)); }
 
-/** engines, wind and other sounds that last: returns {set(level), stop()} */
+/** Engines, wind and other sounds that last: returns {set(level), stop()}. They come back by themselves when the sound engine is built anew.
+ *  make(t) builds one and returns [its volume, everything that runs, turn(…what set() was given)] */
+const lasting = new Set(), LONG = 3600;
+function last(make) {
+  let g = null, all, turn, on = null, was = null, over = false;
+  const h = {
+    start() { if (over || !ok()) { g = null; return; } on = ac; [g, all, turn] = make(now()); g.gain.value = 0; g.connect(bed); if (was) turn(...was); },
+    set(...a) { was = a; if (!g || on !== ac) h.start(); else turn(...a); },
+    stop(k = .4) { over = true; lasting.delete(h); if (!g || on !== ac) return; g.gain.setTargetAtTime(0, now(), k); for (const n of all) try { n.stop(now() + k * 6); } catch {} },
+  };
+  lasting.add(h); h.start(); return h;
+}
 export function rumble(kind = 'engine') {
-  if (!ok()) return { set() {}, stop() {} };
-  const t = now(), g = ac.createGain(), lp = filt('lowpass', kind === 'wind' ? 700 : 240, kind === 'wind' ? 2.2 : .8, g), s = noise(t, 600, lp, kind === 'wind' ? .7 : .8); let c; g.gain.value = 0; g.connect(bed); const top = kind === 'wind' ? .28 : 1;
-  if (kind === 'engine') { const cg = ac.createGain(); cg.gain.value = .22; cg.connect(g); c = noise(t, 600, filt('bandpass', 1300, .6, cg), .5); const m = ac.createOscillator(), mg = ac.createGain(); m.type = 'sawtooth'; m.frequency.value = 17; mg.gain.value = 60; m.connect(mg); mg.connect(lp.frequency); m.start(); m.stop(t + 600); }
-  if (kind === 'wind') { const m = ac.createOscillator(), mg = ac.createGain(); m.frequency.value = .23; mg.gain.value = 320; m.connect(mg); mg.connect(lp.frequency); m.start(); m.stop(t + 600); }
-  return { set(v, k = .15) { g.gain.setTargetAtTime(v * top, now(), k); lp.frequency.setTargetAtTime((kind === 'wind' ? 420 : 130) + v * (kind === 'wind' ? 900 : 420), now(), k); }, stop(k = .4) { g.gain.setTargetAtTime(0, now(), k); try { s.stop(now() + k * 6); c?.stop(now() + k * 6); } catch {} } };
+  const wind = kind === 'wind', top = wind ? .28 : 1;
+  return last(t => {
+    const g = ac.createGain(), lp = filt('lowpass', wind ? 700 : 240, wind ? 2.2 : .8, g), all = [noise(t, LONG, lp, wind ? .7 : .8)], m = ac.createOscillator(), mg = ac.createGain();
+    m.type = wind ? 'sine' : 'sawtooth'; m.frequency.value = wind ? .23 : 17; mg.gain.value = wind ? 320 : 60; m.connect(mg); mg.connect(lp.frequency); m.start(t); all.push(m);
+    if (!wind) { const cg = ac.createGain(); cg.gain.value = .22; cg.connect(g); all.push(noise(t, LONG, filt('bandpass', 1300, .6, cg), .5)); }
+    return [g, all, (v, k = .15) => { g.gain.setTargetAtTime(v * top, now(), k); lp.frequency.setTargetAtTime((wind ? 420 : 130) + v * (wind ? 900 : 420), now(), k); }];
+  });
 }
 
 // ---- the building site -------------------------------------------------------------------------
@@ -77,18 +129,19 @@ export function gull() { if (!ok()) return; for (let i = 0; i < 2 + Math.random(
 export function ratchet(n = 5) { for (let i = 0; i < n; i++) setTimeout(() => { if (!ok()) return; const t = now(), g = gain(0, .1); env(g, .001, .13, .03, t); noise(t, .05, filt('bandpass', 2300, 3, g)); }, i * 62); }
 /** a diesel that runs until stopped: set(0 = standing, 1 = full speed) */
 export function motor(f = 34, v = .22) {
-  if (!ok()) return { set() {}, stop() {} };
-  const t = now(), g = ac.createGain(), lp = filt('lowpass', 300, 1.4, g), a = ac.createOscillator(), b = ac.createOscillator(), am = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(), ng = ac.createGain(); g.gain.value = 0; g.connect(bed); a.type = 'sawtooth'; b.type = 'square'; a.frequency.value = f; b.frequency.value = f * 1.5; am.gain.value = .7; l.frequency.value = f / 2; lg.gain.value = .3; l.connect(lg); lg.connect(am.gain); a.connect(am); const bg = ac.createGain(); bg.gain.value = .35; b.connect(bg); bg.connect(am); am.connect(lp); ng.gain.value = .22; const s = noise(t, 600, ng, .6); ng.connect(lp); for (const o of [a, b, l]) o.start(t);
-  return { set(k, vol = 1, q = .18) { const T = now(); g.gain.setTargetAtTime(v * vol * (.55 + .45 * k), T, q); a.frequency.setTargetAtTime(f * (1 + .75 * k), T, q); b.frequency.setTargetAtTime(f * 1.5 * (1 + .75 * k), T, q); l.frequency.setTargetAtTime(f / 2 * (1 + .75 * k), T, q); lp.frequency.setTargetAtTime(240 + 560 * k, T, q); }, stop(q = .35) { g.gain.setTargetAtTime(0, now(), q); for (const o of [a, b, l, s]) try { o.stop(now() + q * 6); } catch {} } };
+  return last(t => {
+    const g = ac.createGain(), lp = filt('lowpass', 300, 1.4, g), a = ac.createOscillator(), b = ac.createOscillator(), am = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(), ng = ac.createGain(); a.type = 'sawtooth'; b.type = 'square'; a.frequency.value = f; b.frequency.value = f * 1.5; am.gain.value = .7; l.frequency.value = f / 2; lg.gain.value = .3; l.connect(lg); lg.connect(am.gain); a.connect(am); const bg = ac.createGain(); bg.gain.value = .35; b.connect(bg); bg.connect(am); am.connect(lp); ng.gain.value = .22; const s = noise(t, LONG, ng, .6); ng.connect(lp); for (const o of [a, b, l]) o.start(t);
+    return [g, [a, b, l, s], (k, vol = 1, q = .18) => { const T = now(); g.gain.setTargetAtTime(v * vol * (.55 + .45 * k), T, q); a.frequency.setTargetAtTime(f * (1 + .75 * k), T, q); b.frequency.setTargetAtTime(f * 1.5 * (1 + .75 * k), T, q); l.frequency.setTargetAtTime(f / 2 * (1 + .75 * k), T, q); lp.frequency.setTargetAtTime(240 + 560 * k, T, q); }];
+  });
 }
 
 // ---- music: warm chords and a soft wooden tune, made up as it goes -----------------------------------
 const CH = [[130.81, 196, 261.63, 329.63, 392], [110, 164.81, 220, 261.63, 392], [87.31, 174.61, 220, 261.63, 349.23], [98, 146.83, 196, 246.94, 392], [130.81, 196, 246.94, 329.63, 440], [87.31, 174.61, 261.63, 329.63, 440]];
-let mTimer = 0, ci = 0;
+let mTimer = 0, ci = 0, mAt = -1e9;
 function startMusic() {
-  setMusic(sound.music);
+  mus.gain.setTargetAtTime(sound.music ? level : 0, now(), .6);
   const play = () => {
-    if (ac.state !== 'running' || !sound.music || !sound.on) return; const t = now() + .05, c = CH[ci++ % CH.length];
+    if (ac.state !== 'running' || !sound.music || !sound.on) return; mAt = performance.now(); const t = now() + .05, c = CH[ci++ % CH.length];
     c.slice(0, 4).forEach((f, i) => { const g = ac.createGain(), lp = ac.createBiquadFilter(), o = ac.createOscillator(); lp.type = 'lowpass'; lp.frequency.value = 520 + i * 160; o.type = 'triangle'; o.frequency.value = f; const v = i < 1 ? .05 : .026; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 1.6); g.gain.setValueAtTime(v, t + 5); g.gain.linearRampToValueAtTime(0, t + 8.4); o.connect(lp); lp.connect(g); g.connect(mus); const w = ac.createGain(); w.gain.value = .4; g.connect(w); w.connect(revM()); o.start(t); o.stop(t + 8.6); });
     for (let i = 0; i < 9; i++) { if (Math.random() < .42) continue; const at = t + i * .78, f = c[1 + (Math.random() * 4 | 0)] * 2, g = ac.createGain(), o = ac.createOscillator(), h = ac.createOscillator(), hg = ac.createGain(); g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.034, at + .006); g.gain.exponentialRampToValueAtTime(.0001, at + .75); o.frequency.value = f; h.frequency.value = f * 3.93; hg.gain.value = .16; o.connect(g); h.connect(hg); hg.connect(g); g.connect(mus); const w = ac.createGain(); w.gain.value = .7; g.connect(w); w.connect(revM()); for (const x of [o, h]) { x.start(at); x.stop(at + .9); } }
   };

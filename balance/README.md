@@ -15,7 +15,7 @@ Russian (Fox) and English (Owl); one tap changes the language. Everything is spo
 
 A wrong load is not an error. The machine tips, and he can see which way.
 
-**For grown-ups:** hold the grey gear for two seconds. There are all levels, free play, questions worth asking, and settings.
+**For grown-ups:** hold the grey gear for two seconds. There are all levels, free play, questions worth asking, settings, and a button that tries the sound. A small red sign on the gear means that the sound is switched off.
 
 ## Working on it
 

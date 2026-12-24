@@ -21,6 +21,8 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .r.hold svg.ring circle{stroke-dashoffset:0;transition:stroke-dashoffset 2s linear}
 #tl{left:calc(var(--gap) + var(--sl));top:calc(var(--gap) + var(--st));display:flex;gap:var(--gap)}
 #gear{opacity:.4}
+#gear.mute{opacity:1}
+#gear.mute::after{content:"";position:absolute;right:-5px;bottom:-5px;width:48%;height:48%;border-radius:50%;background:#E2566B url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='white' d='M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z'/%3E%3Cpath d='M16 9.500l5 5M21 9.500l-5 5'/%3E%3C/svg%3E") center/70% no-repeat}
 #tr{right:calc(var(--gap) + var(--sr));top:calc(var(--gap) + var(--st));display:flex;gap:calc(var(--gap)*.8)}
 #tr .r{opacity:.68;transform:scale(.84);background:rgba(255,248,234,.92);box-shadow:0 4px 12px rgba(0,0,0,.3)}
 #tr .r svg{width:78%;height:78%}
@@ -108,13 +110,14 @@ body:not([data-place=home]) #cap{bottom:auto;top:calc(var(--gap)*1.7 + var(--st)
 #ladder button.fr svg{width:62%;height:62%;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}#ladder button.fr svg path{fill:none}
 #cards.pick .card{opacity:.25}#cards.pick .card.me{opacity:1;transform:scale(1.05);box-shadow:0 0 0 clamp(5px,1vmin,9px) var(--sun),0 14px 40px rgba(0,0,0,.5)}
 #cards .card{transition:transform .3s cubic-bezier(.3,1.8,.5,1),opacity .3s,box-shadow .3s}
-#grown{position:fixed;inset:0;z-index:30;background:rgba(14,22,32,.82);display:grid;place-items:center;padding:2vmin}
+#grown{position:fixed;inset:0;z-index:30;background:rgba(14,22,32,.82);display:grid;place-items:center;padding:calc(2vmin + var(--st)) calc(2vmin + var(--sr)) calc(2vmin + var(--sb)) calc(2vmin + var(--sl))}
 #grown[hidden]{display:none}
-#grown .card{background:#FBF3E4;color:#3B2F2A;border-radius:24px;max-width:900px;width:100%;max-height:94vh;overflow:auto;padding:22px 26px;touch-action:pan-y;-webkit-user-select:text;user-select:text;font-size:16px;line-height:1.5}
+#grown .card{background:#FBF3E4;color:#3B2F2A;border-radius:24px;max-width:900px;width:100%;max-height:calc(96vh - var(--st) - var(--sb) - 2vmin);overflow:auto;padding:22px 26px;touch-action:pan-y;-webkit-user-select:text;user-select:text;font-size:16px;line-height:1.5}
 #grown h2{margin:0 0 6px;font-size:24px}#grown h3{margin:20px 0 4px;font-size:17px}
 #grown .row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid #e6d8bf;min-height:52px}
 #grown .sw{min-width:74px;height:44px;border-radius:99px;background:#d9c9ad;position:relative;transition:.2s;flex:none}
 #grown .sw::after{content:"";position:absolute;width:34px;height:34px;left:5px;top:5px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#grown .row small{display:block;font-size:13px;line-height:1.35;color:#7a6a5c}#grown .try{width:74px;height:44px;border-radius:99px;background:var(--teal);flex:none;display:grid;place-items:center}#grown .try svg{width:22px;height:22px;fill:#fff}
 #grown .sw[aria-pressed=true]{background:var(--teal)}#grown .sw[aria-pressed=true]::after{left:35px}
 #grown .x{float:right;min-width:48px;height:48px;border-radius:50%;background:#eadbbf;font-size:22px}
 #grown .lv{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}

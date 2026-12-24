@@ -60,12 +60,12 @@ export default class Crane extends Play {
   }
   async opening() {
     grade.exposure = 1; grade.tint.setRGB(1, 1, 1); const n = this.N = this.free ? 10 : this.def.n; this.U = Math.min(1.4, 6 / n); for (const k of ['L', 'R']) { this.pad[k].scale.setScalar(this.U); } this.trayMax = clamp(this.U * .72, .6, .9); this.trays(n); this.drawStreet(); this.rigAt.x = this.rigAt.y = 0; this.reset(); this.plate.R.position.z = 0; this.site.clear(); this.house = null; this.rig.visible = true; this.beam.visible = true; for (const k of 'LR') this.hang[k].visible = true;
-    if (this.free) { this.keeps = false; return; } this.keeps = true; const H = this.house = new House(n, this.def.turns.length); H.g.scale.setScalar(this.U); this.site.add(H.g); this.floors = new Set(); this.tell('house' + n); await this.wait(.6);
+    if (this.free) { this.keeps = false; return; } this.keeps = true; const H = this.house = new House(n, this.def.turns.length); H.g.scale.setScalar(this.U); this.site.add(H.g); this.floors = new Set(); this.intro = this.tell('house' + n); await this.wait(.6);
   }
   /** side by side along the tray; what is too long for it lies in another row on top */
   slot(side, i, list) { const W = side === 'L' && !this.free ? list[0].n : this.N; let x = 0, y = .5; for (let j = 0; j <= i; j++) { if (x && x + list[j].n > W) { x = 0; y++; } if (j < i) x += list[j].n; } return { x: x - W / 2, y, z: 0, q: -Math.PI / 2 }; }
   padPoint(side) { const p = this.pad[side], L = this.on[side], x = -this.N / 2 + L.reduce((s, q) => s + q.n, 0); p.updateWorldMatrix(true, false); const q = this.px(new V3(Math.min(this.N / 2 - .4, x + 1), 1.1, .5).applyMatrix4(p.matrixWorld)); return [q[0], q[1]]; }
-  ask(i, again) { if (this.free) { if (again) this.tell('free'); return; } if (again || i === 0) this.tell(this.def.free ? 'cr_free' : 'cr_ask'); }
+  ask(i, again) { if (this.free) { if (again) this.tell('free'); return; } const k = this.def.free ? 'cr_free' : 'cr_ask', my = this.token; if (again) this.tell(k); else if (i === 0) this.intro.then(ok => { if (ok && my === this.token) this.tell(k); }); } // the name of the house is said to its end
   /** the sentence of the number house: five is four and one */
   sentence() { const l = this.numbers('L'), r = this.numbers('R'); return l.length === 1 && r.length === 2 && l[0] <= 10 ? `b${l[0]}_${r[0]}` : super.sentence(); }
   /** in the free house only floors that are not there yet count: 4 and 1 is another floor than 1 and 4 */

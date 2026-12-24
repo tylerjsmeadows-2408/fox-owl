@@ -1,6 +1,6 @@
 /* Makes the balance app work without internet. Written by tools/make-sw.mjs; do not edit sw.js by hand. */
 const CACHE = 'balance-files', FILES = {/*FILES*/};
-const names = Object.keys(FILES), base = self.registration.scope, key = f => `${base}${f}?v=${FILES[f]}`;
+const names = Object.keys(FILES), base = self.registration.scope, key = f => `${base}@${FILES[f]}/${f}`; // the version is part of the path: the worker of the main app looks through all caches and ignores what follows a “?”
 let done = 0, ok = false, bad = false, busy = false;
 const tell = async () => { for (const c of await self.clients.matchAll({ includeUncontrolled: true })) if (c.url.startsWith(base)) c.postMessage({ balance: { n: done, of: names.length, ok, bad } }); };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');

@@ -12,7 +12,7 @@ export class Guide {
     return this.ready ||= (async () => {
       const [m, h] = await Promise.all([model(this.who), model(HAT[this.who][0])]), [, s, y, z, r] = HAT[this.who], hat = h.clone(true), top = new T.Group(); this.m = m.clone(true); this.n = {}; for (const k of ['body', 'head', 'jaw', 'eyeL', 'eyeR', 'armL', 'armR', 'tail']) this.n[k] = this.m.getObjectByName(k);
       hat.rotation.y = r * Math.PI / 2; hat.scale.setScalar(s); top.position.set(0, y, z); top.rotation.x = -.05; top.add(hat); this.n.head.add(top); this.g.add(this.m); this.m.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.geometry.userData.keep = true; for (const q of [].concat(o.material)) { q.userData.keep = true; if (q.vertexColors && !q.userData.dim) { q.userData.dim = 1; q.color.setScalar(.80); } } }); this.head0 = this.n.head.position.y; return this;
-    })();
+    })().catch(e => { this.ready = null; throw e; }); // the next machine asks for it again
   }
   /** stand somewhere: parent, place, size, turned by (radians) */
   stand(parent, x, y, z, size, turn = 0) { if (this.g.parent !== parent) parent.add(this.g); this.g.position.set(x, y, z); this.size = size; this.turn = turn; this.g.visible = true; }

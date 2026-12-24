@@ -1,6 +1,6 @@
 // The truck bridge: a deck that tips like a seesaw. When both sides weigh the same it lies level, locks, and the trucks can cross.
 import * as T from 'three';
-import { Play, V3 } from './play.js';
+import { Play, V3, STOP } from './play.js';
 import { outdoors, ground, water, Batch, clearScene, lerp, clamp, smooth, dice } from './world.js';
 import { vehicle } from './vehicles.js';
 import { plant, forest } from './trees.js';
@@ -77,24 +77,29 @@ export default class Bridge extends Play {
   crewFor() { return this.free ? ['mixer', 'fire', 'belaz', 'ural', 'policecar', 'loader'] : CREW[this.level % CREW.length]; }
   async car(name) { const v = this.fleet[name] ||= await vehicle(name); this.scene.add(v.root); v.root.visible = true; return v; }
   async opening() {
-    for (const v of Object.values(this.fleet)) v.root.visible = false; const c = this.crewFor(); this.queue = []; this.crewN = 0; const turns = this.free ? [{ L: [5], R: [], tray: [] }] : LEVELS.bridge[this.level].turns, top = Math.max(...turns.map(t => Math.max(sum(t.L), sum(t.R)))); this.U = Math.min(1.3, 6 / Math.max(4.4, top)); for (const k of ['L', 'R']) this.pad[k].scale.setScalar(this.U); this.trayMax = clamp(this.U * .80, .62, .95);
+    for (const v of Object.values(this.fleet)) v.root.visible = false; const c = this.crewFor(); this.queue = []; this.coming = this.leaving = this.parade = null; this.boltTo = 0; this.crewN = 0; const turns = this.free ? [{ L: [5], R: [], tray: [] }] : LEVELS.bridge[this.level].turns, top = Math.max(...turns.map(t => Math.max(sum(t.L), sum(t.R)))); this.U = Math.min(1.3, 6 / Math.max(4.4, top)); for (const k of ['L', 'R']) this.pad[k].scale.setScalar(this.U); this.trayMax = clamp(this.U * .80, .62, .95);
     this.reset(); this.setLights('red'); this.bolt = 0; await this.line(c[0], c[1]);
   }
   /** the first one waits at the edge, the next one behind it */
-  async line(a, b) { const v = await this.car(a), w = b && b !== a ? await this.car(b) : null; this.queue = [v, w].filter(Boolean); let x = WAIT; for (const q of this.queue) { q.goal = x - q.len / 2; if (q.x0 !== this.token) { q.x = q.goal - 16; q.x0 = this.token; q.sp = 0; } x = q.goal - q.len / 2 - 1.3; this.place(q); } }
+  async line(a, b) {
+    const my = this.token, v = await this.car(a); if (my !== this.token) throw STOP; // he went somewhere else while it was fetched
+    let x = WAIT; const L = this.queue = [], add = q => { L.push(q); q.goal = x - q.len / 2; if (q.x0 !== this.token) { q.x = q.goal - 16; q.x0 = this.token; q.sp = 0; } x = q.goal - q.len / 2 - 1.3; this.place(q); }; add(v);
+    if (b && b !== a) this.car(b).then(w => { if (my === this.token && L === this.queue) add(w); else if (!this.queue.includes(w) && w !== this.driving && w !== this.leaving && !this.parade?.includes(w)) w.root.visible = false; }).catch(() => {}); // nobody has to wait for the second one
+  }
   place(q) { q.root.position.set(q.x, 0, LANE); }
   setLights(c) { for (const l of this.lights) l.userData.set(c); }
   ask(i, again) { if (again) return this.tell(this.turn.open === 'L' ? 'br_left' : this.level === 0 && i === 0 ? 'br_intro' : 'br_ask'); if (this.free) return; if (i === 0) this.tell(this.level === 0 ? 'br_intro' : this.turn.open === 'L' ? 'br_left' : 'br_ask'); else if (this.turn.open === 'L') this.tell('br_left'); }
   locked() { this.boltTo = 1; this.setLights('green'); }
   async win(turn, i) {
+    const my = this.token; await this.coming; if (my !== this.token) throw STOP; // on a slow network the next truck may still be on its way
     const c = this.crewFor(), v = this.queue[0], n = c[i % c.length]; this.steady = true; this.engine = S.motor(v.F.len > 9 ? 25 : v.name === 'racer' ? 70 : v.F.len < 5.5 ? 48 : 33, .26); S.horn(v.F.horn || 220, .28); setTimeout(() => S.horn(v.F.horn || 220, .4), 420); if (v.lamps.length) S.siren(3.4); this.tell(i === 0 && !this.free ? ['br_go', 'v_' + n] : 'v_' + n);
     this.driving = v; v.sp = 0; v.acc = 0; const next = c[(i + 1) % c.length], after = c[(i + 2) % c.length], more = this.free || i + 1 < this.def.turns.length; this.look([-2.2, 5.6, 19.5], [-1.2, 1.9, 0], 1.6).then(ok => ok && this.look([1.6, 5.8, 20], [1.4, 1.9, 0], 2.2)).catch(() => {}); let sent = false;
-    await this.until(() => { if (!sent && v.x > 2) { sent = true; if (more) this.line(next, after !== v.name && after !== next ? after : null).catch(() => {}); } return v.x - v.len / 2 > HALF + 7; }); if (!sent && more) await this.line(next, after); this.engine?.stop(.5); this.engine = null; this.driving = null; this.leaving = v; this.setLights('red'); this.boltTo = 0; await this.look(...EYE, .9); this.steady = false;
+    await this.until(() => { if (!sent && v.x > 2) { sent = true; if (more) this.coming = this.line(next, after !== v.name && after !== next ? after : null).catch(() => {}); } return v.x - v.len / 2 > HALF + 7; }); if (!sent && more) await this.line(next, after); this.engine?.stop(.5); this.engine = null; this.driving = null; this.leaving = v; this.setLights('red'); this.boltTo = 0; await this.look(...EYE, .9); this.steady = false;
   }
   /** all of them once more, close by, horns and lights on */
   async finale() {
-    ui.show('home', 'skip'); this.skipped = false; S.fanfare(); this.steady = true; this.setLights('green'); this.boltTo = 1; const c = [...new Set([...this.crewFor(), 'fire', 'mixer', 'belaz'])].slice(0, 5), L = []; this.queue = []; for (const n of c) L.push(await this.car(n)); let x = -13; for (const v of L) { v.x = x - v.len / 2; x = v.x - v.len / 2 - 2.2; v.sp = 5; this.place(v); }
-    this.parade = L; this.engine = S.motor(30, .3); this.look([-4.6, 2.5, 12.6], [-1.4, 1.5, -1], 1.6).then(ok => ok && this.look([4.2, 2.3, 12.2], [.6, 1.5, -1], 8)).catch(() => {}); let k = 0; const h = L.map(v => v.x); await this.until(() => { if (k < L.length && L[k].x > -4) { S.horn(L[k].F.horn || 220, .3, .12); if (L[k].lamps.length) S.siren(2.6, .05); k++; } return this.skipped || L[L.length - 1].x > 14; }); this.engine?.stop(.6); this.engine = null; this.parade = null; for (const v of L) v.root.visible = false; await this.look(...EYE, 1.1); this.steady = false; this.setLights('red'); this.boltTo = 0; void h;
+    const my = this.token; ui.show('home', 'skip'); this.skipped = false; S.fanfare(); this.steady = true; this.setLights('green'); this.boltTo = 1; const c = [...new Set([...this.crewFor(), 'fire', 'mixer', 'belaz'])].slice(0, 5), L = []; this.queue = []; for (const n of c) L.push(await this.car(n)); if (my !== this.token) throw STOP; this.leaving = null; /* the last truck may still be driving off; it joins the others */ let x = -13; for (const v of L) { v.x = x - v.len / 2; x = v.x - v.len / 2 - 2.2; v.sp = 5; this.place(v); }
+    this.parade = L; this.engine = S.motor(30, .3); this.engine.set(.6); this.look([-4.6, 2.5, 12.6], [-1.4, 1.5, -1], 1.6).then(ok => ok && this.look([4.2, 2.3, 12.2], [.6, 1.5, -1], 8)).catch(() => {}); let k = 0; const h = L.map(v => v.x); await this.until(() => { if (k < L.length && L[k].x > -4) { S.horn(L[k].F.horn || 220, .3, .12); if (L[k].lamps.length) S.siren(2.6, .05); k++; } return this.skipped || L[L.length - 1].x > 14; }); this.engine?.stop(.6); this.engine = null; this.parade = null; for (const v of L) v.root.visible = false; await this.look(...EYE, 1.1); this.steady = false; this.setLights('red'); this.boltTo = 0; void h;
   }
   button(id) { if (id === 'skip') this.skipped = true; }
   dust(p, hit) { const g = this.pad[p.side], w = g.getWorldPosition(new V3()); w.y += p.g.position.y * this.U; const n = Math.min(12, 3 + hit * .5); for (let i = 0; i < n; i++) { const a = i / n * 6.283; this.dusts.emit(w.x + Math.cos(a) * .5, w.y + .08, w.z + Math.sin(a) * .5, Math.cos(a) * 1.5, .25, Math.sin(a) * 1.5, .16, .9, .5, .7); } }

@@ -7,6 +7,7 @@ import { plant, forest } from './trees.js';
 import { Smoke, painted, glow } from './kit.js';
 import { numeral, COLOR } from './blocks.js';
 import { grade, model } from './gl.js';
+import { away } from './input.js';
 import { ui } from './ui.js';
 import * as S from './sound.js';
 import * as V from './voice.js';
@@ -135,7 +136,7 @@ export default class Ferry extends Play {
   boardTap(b) { super.boardTap(b); if (b.dataset.n && this.turn?.singles) for (const p of this.on[b.closest('#bl') ? 'L' : 'R']) p.flash = .3; }
   preview() {} lightPad() {}
   hint() {
-    if (!this.active || this.free || !this.still()) return; const mine = this.on.R.filter(p => !p.fixed), ways = this.ways(mine.map(p => p.n)); this.helped++; if (this.helped > 1) this.help++; const rest = [...(ways[0] || [])]; for (const p of mine) rest.splice(rest.indexOf(p.n), 1); const p = ways.length ? this.tray.find(q => q && q.n === rest[0]) : mine[mine.length - 1]; if (!p) return; if (!V.voice.now) this.tell(this.helped === 1 && !mine.length ? (this.level === 0 && this.i === 0 ? 'fe_intro' : 'fe_ask') : this.hintKey(!ways.length)); const c = this.center(p); this.me?.point(); ui.hand('tap', c[0], c[1]); this.pointing = this.now;
+    if (!this.active || this.free || away() || !this.still()) return; const mine = this.on.R.filter(p => !p.fixed), ways = this.ways(mine.map(p => p.n)); this.helped++; if (this.helped > 1) this.help++; const rest = [...(ways[0] || [])]; for (const p of mine) rest.splice(rest.indexOf(p.n), 1); const p = ways.length ? this.tray.find(q => q && q.n === rest[0]) : mine[mine.length - 1]; if (!p) return; if (!V.voice.now) this.tell(this.helped === 1 && !mine.length ? (this.level === 0 && this.i === 0 ? 'fe_intro' : 'fe_ask') : this.hintKey(!ways.length)); const c = this.center(p); this.me?.point(); ui.hand('tap', c[0], c[1]); this.pointing = this.now;
   }
 
   frame(dt) {

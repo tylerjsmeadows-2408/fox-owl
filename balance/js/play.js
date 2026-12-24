@@ -32,14 +32,14 @@ export class Play {
   move(s, f, shape = smooth) { const t0 = this.now; return this.job(() => { const k = clamp((this.now - t0) / s); f(shape(k), k); return k >= 1; }); }
   /** speak; when the place was left in the meantime the script ends */
   async say(k, o) { const my = this.token; if (this.free && this.quiet) return; await V.say(k, o); if (my !== this.token) throw STOP; }
-  tell(k, o) { V.say(k, o); }
+  tell(k, o) { return V.say(k, o); }
 
   // ---- coming and going -------------------------------------------------------------------------------------
   async enter(o = {}) { if (!this.built) { this.ready = false; await Promise.all([this.build(), loadGuides()]); this.built = true; this.ready = false; await warm(this.scene, this.camera); this.ready = true; this.off = onResize(() => this.fit()); } this.scene.add(this.camera); this.level = o.level ?? this.level ?? 0; this.start(this.level, o.free); }
-  exit() { this.token++; this.active = false; this.turn = null; for (const j of this.jobs) j.no(STOP); this.jobs.clear(); this.held = null; ui.nohand(); this.me?.leave(); this.me = null; }
+  exit() { this.token++; this.active = false; this.turn = null; for (const j of this.jobs) j.no(STOP); this.jobs.clear(); this.held = null; ui.nohand(); this.me?.leave(); this.me = null; this.lost = false; }
   start(level, free = false) {
-    this.exit(); this.level = level; this.free = free; this.def = free ? { turns: [], free: true } : LEVELS[this.name][level]; this.help = 0; this.shown = 0; this.clearPieces(); ui.act(''); ui.pulse('home', false); ui.show('home', 'board', 'lamps', 'ear', 'steps'); ui.board([], []); ui.sign(0); here(); session.t0 ||= performance.now(); this.standGuide();
-    this.course(free).catch(e => { if (e !== STOP) console.error(e); });
+    this.exit(); this.steady = this.waiting = false; /* he may leave a level while the machine is still moving */ this.level = level; this.free = free; this.def = free ? { turns: [], free: true } : LEVELS[this.name][level]; this.help = 0; this.shown = 0; this.clearPieces(); ui.act(''); ui.pulse('home', false); ui.show('home', 'board', 'lamps', 'ear', 'steps'); ui.board([], []); ui.sign(0); here(); session.t0 ||= performance.now(); this.standGuide();
+    const my = this.token; this.course(free).catch(e => { if (e === STOP) return; console.error(e); if (my === this.token) this.lost = true; });
   }
   async course(free) {
     const turns = this.def.turns; ui.lamps(turns.length, 0); await this.opening?.(); if (free) return this.freePlay();
@@ -192,6 +192,7 @@ export class Play {
 
   // ---- every picture ---------------------------------------------------------------------------------------------------------
   update(dt) {
+    if (this.lost) this.go('home'); // something broke (a truck that could not be fetched): never leave him in a yard where nothing happens
     this.now += dt; for (const j of [...this.jobs]) { if (j.my !== this.token) { this.jobs.delete(j); j.no(STOP); continue; } let r; try { r = j.f(); } catch (e) { this.jobs.delete(j); j.no(e); continue; } if (r) { this.jobs.delete(j); j.ok(true); } }
     this.blocks(dt); this.swing(dt); this.frame?.(dt); this.eyes(dt); this.guide(dt);
     if (this.active && !this.held && !V.voice.now) { this.idle += dt; if (this.idle > (this.helped ? 9 : this.level === 0 && this.i === 0 ? 2.2 : 7.5)) { this.idle = 0; this.hint(); } }

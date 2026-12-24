@@ -124,10 +124,22 @@ const cache = new Map();
 export const loading = { total: 0, done: 0 };
 // Claude's own page frame hands no .glb or .hdr file to a page, so the copy made for it carries them as text (tools/make-page.mjs)
 const packed = !!document.querySelector('meta[name=packed]');
+/** p, or an error when it takes longer than that */
+export const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Error('too slow')), ms); })]).finally(() => clearTimeout(t)); };
+/** Fetch a file. When the network drops, or nothing arrives for twenty seconds, try again; three times in all */
+async function get(u) {
+  for (let t = 1; ; t++) {
+    const c = new AbortController(), parts = [];
+    try {
+      const r = await within(fetch(u, { signal: c.signal }), 20000); if (!r.ok) throw Error(r.status + ' ' + u); if (!r.body) return await within(r.blob(), 60000);
+      for (const s = r.body.getReader(); ;) { const { done, value } = await within(s.read(), 20000); if (done) return new Blob(parts, { type: r.headers.get('content-type') || '' }); parts.push(value); }
+    } catch (e) { c.abort(); if (t > 2) throw e; await new Promise(r => setTimeout(r, 600 * t)); }
+  }
+}
 /** The bytes of a model or a sky */
 async function bytes(p) {
-  const r = await fetch(url(packed ? p + '.json' : p)); if (!r.ok) throw Error(r.status + ' ' + p); if (!packed) return r.arrayBuffer();
-  const t = await r.json(); if (Uint8Array.fromBase64) return Uint8Array.fromBase64(t).buffer;
+  const b = await get(url(packed ? p + '.json' : p)); if (!packed) return b.arrayBuffer();
+  const t = JSON.parse(await b.text()); if (Uint8Array.fromBase64) return Uint8Array.fromBase64(t).buffer;
   const c = atob(t), d = new Uint8Array(c.length); for (let i = 0; i < d.length; i++) d[i] = c.charCodeAt(i); return d.buffer;
 }
 /** Load a picture as a texture. The texture is returned at once and fills in when ready. */
@@ -137,14 +149,12 @@ export function tex(name, o = {}) {
   t.wrapS = t.wrapT = o.clamp ? T.ClampToEdgeWrapping : T.RepeatWrapping; if (o.wrapS) t.wrapS = o.wrapS;
   t.minFilter = o.nomip ? T.LinearFilter : T.LinearMipmapLinearFilter; t.generateMipmaps = !o.nomip; t.magFilter = T.LinearFilter; t.flipY = false; t.anisotropy = 8;
   loading.total++;
-  t.ready = (async () => {
-    try {
-      const b = await (await fetch(url('tex/' + name + '.webp'))).blob(); let img;
-      try { img = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { img = await flipFallback(b); }
-      t.image = img; t.needsUpdate = true; R.initTexture(t); t.userData.ok = true;
-    } catch (e) { console.warn('texture', name, e); } finally { loading.done++; }
-    return t;
-  })();
+  const load = async () => {
+    const b = await get(url('tex/' + name + '.webp')); let img;
+    try { img = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { img = await flipFallback(b); }
+    t.image = img; t.needsUpdate = true; R.initTexture(t); t.userData.ok = true;
+  }, later = () => setTimeout(() => load().catch(later), 15000); // nobody waits for it, but it still comes when the network is back
+  t.ready = load().catch(e => { console.warn('texture', name, e); later(); }).then(() => { loading.done++; return t; });
   cache.set(key, t); return t;
 }
 async function flipFallback(b) {
@@ -163,7 +173,7 @@ export function skyLight(name, turn = 0) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, j = ((H - 1 - y) * W + ((x + s) % W + W) % W) * 4, k = Math.pow(2, d[i + 3] - 136); f[j] = half(d[i] * k); f[j + 1] = half(d[i + 1] * k); f[j + 2] = half(d[i + 2] * k); f[j + 3] = one; }
     const t = new T.DataTexture(f, W, H, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true;
     pm ||= new T.PMREMGenerator(R); const e = pm.fromEquirectangular(t).texture; t.dispose(); return e;
-  }).finally(() => { loading.done++; });
+  }).catch(e => { lights.delete(key); throw e; }).finally(() => { loading.done++; });
   lights.set(key, p); return p;
 }
 
@@ -173,7 +183,7 @@ class Pic extends T.Loader { load(u, ok, _, no) { const i = new Image(); i.onloa
 const gltf = new GLTFLoader(); gltf.setMeshoptDecoder(MeshoptDecoder); gltf.register(p => { p.textureLoader = new Pic(); return { name: 'pic' }; });
 const models = new Map();
 export function model(name) {
-  if (!models.has(name)) { loading.total++; models.set(name, bytes(`models/${name}.glb`).then(b => gltf.parseAsync(b, '')).then(g => g.scene).finally(() => { loading.done++; })); }
+  if (!models.has(name)) { loading.total++; models.set(name, bytes(`models/${name}.glb`).then(b => gltf.parseAsync(b, '')).then(g => g.scene).catch(e => { models.delete(name); throw e; }).finally(() => { loading.done++; })); }
   return models.get(name);
 }
 
