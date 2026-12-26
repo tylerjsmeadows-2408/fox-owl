@@ -150,18 +150,34 @@ function speak(txt) {
 let cur = null;
 const aud = $('aud');
 let clips = {}, mode = '';                  /* clips[i] = { a: data URL, t: caption text } */
-const clipFor = i => clips[i] && clips[i].t === S[i].t ? clips[i].a : null;
+/* Your recordings, cleaned up and saved as MP3 files beside this page (voice/c0.mp3 …).
+   A line re-recorded later in the panel (saved after BUNDLE_AT) plays instead. */
+const BUNDLE_AT = 1798325518336, BUNDLE = S.map((_, i) => 'voice/c' + i + '.mp3');
+let bundleOk = true;
+const dbClip = i => clips[i] && clips[i].t === S[i].t ? clips[i] : null;
+const clipFor = i => { const c = dbClip(i); return c && (c.at > BUNDLE_AT || !bundleOk) ? c.a : bundleOk ? BUNDLE[i] : c ? c.a : null; };
+let clipStart = 0;
 function say(i) {
   hush();
   if (!voiceOn) return;
   const a = clipFor(i);
   if (a) {
-    mode = 'clip'; aud.src = a;
-    aud.play().catch(() => { mode = 'tts'; speak(S[i].t); });
+    mode = 'clip'; aud.src = a; clipStart = performance.now();
+    aud.onerror = () => {                   /* MP3 missing (e.g. the GitHub copy): use the saved clip or the device voice */
+      if (a === BUNDLE[i]) { bundleOk = false; const b = clipFor(i); if (b) { aud.src = b; aud.play().catch(() => { mode = 'tts'; speak(S[i].t); }); return; } }
+      mode = 'tts'; speak(S[i].t);
+    };
+    aud.play().catch(err => { if (err?.name !== 'NotSupportedError' && mode === 'clip') { mode = 'tts'; speak(S[i].t); } });
   } else { mode = 'tts'; speak(S[i].t); }
 }
 function busy() {
-  if (mode === 'clip') return !aud.paused && !aud.ended;
+  if (mode === 'clip') {
+    /* never trust 'ended' alone: some browsers don't know a recording's length */
+    const el = (performance.now() - clipStart) / 1000, du = aud.duration;
+    if (aud.ended || el > 16) return false;
+    if (isFinite(du) && du > 0 && (aud.currentTime >= du - .05 || el > du + 1)) return false;
+    return !aud.paused || el < 1.5;
+  }
   if (mode === 'tts') return talking && syn?.speaking !== false;
   return false;
 }
@@ -440,7 +456,7 @@ function drawLines() {
     return `<li><b>${i + 1}</b><span class="${has ? 'has' : ''}"></span>
       <button class="rec${live ? ' live' : ''}" data-r="${i}" aria-label="${live ? 'Stop recording' : 'Record'} line ${i + 1}" ${recIdx >= 0 && !live ? 'disabled' : ''}>${live ? ico.stop : ico.rec}</button>
       <button data-p="${i}" aria-label="Play line ${i + 1}" ${has && recIdx < 0 ? '' : 'disabled'}>${ico.play}</button>
-      <button data-d="${i}" aria-label="Delete line ${i + 1}" ${has && recIdx < 0 ? '' : 'disabled'}>${ico.del}</button></li>`;
+      <button data-d="${i}" aria-label="Delete line ${i + 1}" ${dbClip(i) && recIdx < 0 ? '' : 'disabled'}>${ico.del}</button></li>`;
   }).join('');
   [...$('lines').querySelectorAll('span')].forEach((el, i) => el.textContent = S[i].t);
 }
@@ -494,7 +510,7 @@ async function saveClip(i, a) {
   msg('Saving…');
   try {
     await db.doc('voice/c' + i).set({ i, a, t: S[i].t, at: Date.now() });
-    clips[i] = { a, t: S[i].t }; msg('Saved. Tap play to hear it.');
+    clips[i] = { a, t: S[i].t, at: Date.now() }; msg('Saved. Tap play to hear it.');
   } catch (err) { msg('Couldn’t save that recording. Try a shorter take.'); }
   drawLines();
   hush(); mode = 'clip'; aud.src = a; aud.play().catch(() => {});
@@ -505,7 +521,7 @@ async function saveClip(i, a) {
   if (!db) return;
   db.collection('voice').onSnapshot(snap => {
     const next = {};
-    snap.docs.forEach(d => { const v = d.data(), k = Number.isInteger(v?.i) ? v.i : +(/^c(\d+)$/.exec(d.id || '')?.[1] ?? -1); if (k >= 0 && typeof v?.a === 'string' && v.a.startsWith('data:audio/')) next[k] = { a: v.a, t: v.t }; });
+    snap.docs.forEach(d => { const v = d.data(), k = Number.isInteger(v?.i) ? v.i : +(/^c(\d+)$/.exec(d.id || '')?.[1] ?? -1); if (k >= 0 && typeof v?.a === 'string' && v.a.startsWith('data:audio/')) next[k] = { a: v.a, t: v.t, at: +v.at || 0 }; });
     clips = next;
     if (!$('panel').hidden && recIdx < 0) drawLines();
     else { const n = S.filter((_, i) => clipFor(i)).length; $('recBtn').textContent = n ? `My voice: ${n} of ${S.length}` : 'Record my voice'; }
