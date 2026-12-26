@@ -23,6 +23,8 @@ h1{margin:0;padding:12px 16px 0;font-size:clamp(18px,3.2vw,24px);font-weight:700
 .tag{position:absolute;left:10px;top:8px;font-size:14px;color:var(--soft);background:#0b1230cc;padding:2px 10px;border-radius:99px}
 .cap{min-height:3.2em;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 20px 4px;font-size:clamp(22px,4.2vw,36px);font-weight:700;line-height:1.2;transition:opacity .25s}
 .cap.out{opacity:0}
+.cap{cursor:pointer}
+#voice[aria-pressed=false]{color:#6b74a6}
 .ctl{display:flex;align-items:center;justify-content:center;gap:14px;padding:6px 16px 14px;flex-wrap:wrap}
 button{font:inherit;color:var(--ink);background:#1b2554;border:0;border-radius:99px;width:56px;height:56px;display:grid;place-items:center;cursor:pointer}
 button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
@@ -50,12 +52,13 @@ button svg{width:26px;height:26px;fill:currentColor}
     <span class="tag">What we see from Earth</span>
   </div>
 </div>
-<div class="cap" id="cap" aria-live="polite">Look up at night. The Moon looks different on different nights!</div>
+<div class="cap" id="cap" aria-live="polite" title="Tap to hear it again">Look up at night. The Moon looks different on different nights!</div>
 <div class="ctl">
   <button id="restart" aria-label="Start again"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
   <button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15.5 4.5 8 12l7.5 7.5 1.6-1.6L11.2 12l5.9-5.9z"/></svg></button>
   <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" id="playIco"><path d="M7 4.5v15l13-7.5z"/></svg></button>
   <button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M8.5 4.5 16 12l-7.5 7.5-1.6-1.6 5.9-5.9-5.9-5.9z"/></svg></button>
+  <button id="voice" aria-label="Voice is on" aria-pressed="true"><svg viewBox="0 0 24 24" id="voiceIco"></svg></button>
   <div class="dots" id="dots" aria-hidden="true"></div>
 </div>
 
@@ -86,7 +89,47 @@ const S = [
 ];
 S.forEach((s, i) => { if (s.th == null) s.th = S[i - 1].th; if (s.sight == null) s.sight = i > 6 ? 1 : 0; });
 
-let step = 0, tIn = 0, held = 0, playing = false, last = performance.now(), ended = false;
+let started = false, step = 0, tIn = 0, held = 0, playing = false, last = performance.now(), ended = false;
+
+/* ---------- voice ---------- */
+const syn = window.speechSynthesis;
+let voiceOn = true, talking = false, voice = null;
+try { voiceOn = localStorage.getItem('moonVoice') !== 'off'; } catch (e) {}
+function pickVoice() {
+  const vs = syn?.getVoices() || [], en = vs.filter(v => /^en/i.test(v.lang));
+  const fav = /samantha|google us english|aria|jenny|zira|karen|serena|female/i;
+  voice = en.find(v => fav.test(v.name)) || en.find(v => /en-US/i.test(v.lang)) || en[0] || null;
+}
+if (syn) { pickVoice(); syn.addEventListener?.('voiceschanged', pickVoice); }
+function speak(txt) {
+  if (!syn) return;
+  syn.cancel(); talking = false;
+  if (!voiceOn) return;
+  const u = new SpeechSynthesisUtterance(txt.replace(/…/g, '.'));
+  if (voice) u.voice = voice;
+  u.lang = voice?.lang || 'en-US'; u.rate = .82; u.pitch = 1.1;
+  u.onstart = () => talking = true;
+  u.onend = u.onerror = () => { if (cur === u) talking = false; };
+  cur = u; talking = true;
+  try { syn.speak(u); } catch (e) { talking = false; }
+}
+let cur = null;
+function hush() { syn?.cancel(); talking = false; }
+function drawVoice() {
+  $('voice').setAttribute('aria-pressed', voiceOn);
+  $('voice').setAttribute('aria-label', voiceOn ? 'Voice is on' : 'Voice is off');
+  $('voiceIco').innerHTML = '<path d="M4 9h4l5-4v14l-5-4H4z"/>' + (voiceOn
+    ? '<path d="M15.5 8.5a5 5 0 0 1 0 7l-1.2-1.2a3.3 3.3 0 0 0 0-4.6zM18 6a8.5 8.5 0 0 1 0 12l-1.2-1.2a6.8 6.8 0 0 0 0-9.6z"/>'
+    : '<path d="m15 9.2 1.2-1.2 2.3 2.3 2.3-2.3 1.2 1.2-2.3 2.3 2.3 2.3-1.2 1.2-2.3-2.3-2.3 2.3-1.2-1.2 2.3-2.3z"/>');
+}
+drawVoice();
+if (!syn) $('voice').hidden = true;
+$('voice').onclick = () => {
+  voiceOn = !voiceOn; drawVoice();
+  try { localStorage.setItem('moonVoice', voiceOn ? 'on' : 'off'); } catch (e) {}
+  voiceOn ? speak(S[step].t) : hush();
+};
+$('cap').onclick = () => { voiceOn = true; drawVoice(); speak(S[step].t); };
 
 const dots = $('dots');
 dots.innerHTML = S.map(() => '<i></i>').join('');
@@ -100,28 +143,36 @@ function go(i) {
   step = Math.max(0, Math.min(S.length - 1, i));
   tIn = 0; held = 0; ended = false;
   setCap(S[step].t);
+  if (started) speak(S[step].t);
   [...dots.children].forEach((d, k) => d.className = k === step ? 'on' : k < step ? 'past' : '');
   $('winBox').classList.toggle('hi', S[step].hi === 'window');
   window.claude?.hot?.snapshot?.(() => ({ step }));
 }
 function setPlay(p) {
   playing = p;
+  if (!p) hush();
   $('play').setAttribute('aria-label', p ? 'Pause' : 'Play');
   $('playIco').innerHTML = p ? '<path d="M6 4.5h4v15H6zM14 4.5h4v15h-4z"/>' : '<path d="M7 4.5v15l13-7.5z"/>';
   $('start').hidden = p || !(ended || (step === 0 && held === 0));
   if (!p) $('goTxt').textContent = ended ? 'Watch again' : 'Watch the story';
 }
-function begin() { if (ended) go(0); setPlay(true); }
+function begin() {
+  const fresh = !started || ended;
+  started = true;
+  if (ended) go(0);
+  setPlay(true);
+  if (fresh || !talking) speak(S[step].t);
+}
 
 $('go').onclick = begin;
 $('play').onclick = () => playing ? setPlay(false) : begin();
-$('next').onclick = () => go(step + 1);
-$('back').onclick = () => go(step - 1);
-$('restart').onclick = () => { go(0); setPlay(true); };
+$('next').onclick = () => { started = true; go(step + 1); };
+$('back').onclick = () => { started = true; go(step - 1); };
+$('restart').onclick = () => { started = true; go(0); setPlay(true); };
 addEventListener('keydown', e => {
   if (e.key === ' ') { e.preventDefault(); playing ? setPlay(false) : begin(); }
-  if (e.key === 'ArrowRight') go(step + 1);
-  if (e.key === 'ArrowLeft') go(step - 1);
+  if (e.key === 'ArrowRight') { started = true; go(step + 1); }
+  if (e.key === 'ArrowLeft') { started = true; go(step - 1); }
 });
 
 const ease = k => k < .5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
@@ -309,7 +360,7 @@ function loop(now) {
   tIn += dt;
   if (playing) {
     held += dt;
-    if (held >= S[step].d) {
+    if (held >= S[step].d && !(talking && syn?.speaking !== false && held < S[step].d + 12)) {
       if (step < S.length - 1) go(step + 1);
       else { ended = true; setPlay(false); }
     }
