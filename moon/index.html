@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Why the Moon changes shape</title>
-<meta name="claude:search" content="An animated picture story for small children about why the Moon looks different on different nights. The top shows the Sun, Earth and Moon from space, with the Sun lighting one side of the Moon as it goes around the Earth; the bottom is a night-sky window showing the Moon's shape from Earth. Short captions, play, pause and step buttons. A moon phases explainer for preschoolers.">
+<meta name="claude:search" content="An animated picture story for small children about why the Moon looks different on different nights. The top shows the Sun, Earth and Moon from space, with the Sun lighting one side of the Moon as it goes around the Earth; the bottom is a night-sky window showing the Moon's shape from Earth. Short captions read aloud, play, pause and step buttons, and a grown-ups panel to record your own voice for each line. A moon phases explainer for preschoolers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap" rel="stylesheet">
@@ -38,6 +38,29 @@ button svg{width:26px;height:26px;fill:currentColor}
 .start{position:absolute;inset:0;display:grid;place-items:center;background:#060a1f88}
 .start button{width:auto;height:auto;padding:18px 34px;background:var(--sun);color:#1a1300;font-size:28px;font-weight:700;gap:10px;display:flex;align-items:center}
 .start[hidden]{display:none}
+#recBtn{width:auto;height:44px;padding:0 16px;font-size:15px;background:transparent;color:var(--soft);border:1px solid var(--line)}
+#recBtn[hidden],#voice[hidden]{display:none}
+.panel{position:fixed;inset:0;background:#050817e6;display:grid;place-items:center;padding:16px;z-index:5}
+.panel[hidden]{display:none}
+.sheet{background:#121a42;border-radius:18px;width:min(720px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.sheet header{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.sheet h2{margin:0;font-size:22px;flex:1}
+.sheet p{margin:0;padding:10px 18px;color:var(--soft);font-size:15px}
+.sheet ol{list-style:none;margin:0;padding:4px 10px 14px;overflow:auto}
+.sheet li{display:flex;align-items:center;gap:8px;padding:8px;border-radius:12px}
+.sheet li:nth-child(odd){background:#0e1538}
+.sheet li span{flex:1;font-size:16px}
+.sheet li b{color:var(--soft);font-weight:400;font-size:14px;width:1.6em;text-align:end}
+.sheet button{width:44px;height:44px;flex:none}
+.sheet button svg{width:20px;height:20px}
+.sheet .rec{background:#c8323c}
+.sheet .rec.live{background:#ff4d5a;animation:blink 1s infinite}
+.sheet button:disabled{opacity:.3;cursor:default}
+.sheet .has{color:var(--sun)}
+#msg{color:var(--sun)}
+#msg:empty{display:none}
+@keyframes blink{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.sheet .rec.live{animation:none}}
 </style>
 </head>
 <body>
@@ -59,8 +82,19 @@ button svg{width:26px;height:26px;fill:currentColor}
   <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" id="playIco"><path d="M7 4.5v15l13-7.5z"/></svg></button>
   <button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M8.5 4.5 16 12l-7.5 7.5-1.6-1.6 5.9-5.9-5.9-5.9z"/></svg></button>
   <button id="voice" aria-label="Voice is on" aria-pressed="true"><svg viewBox="0 0 24 24" id="voiceIco"></svg></button>
+  <button id="recBtn" hidden>Record my voice</button>
   <div class="dots" id="dots" aria-hidden="true"></div>
 </div>
+
+<div class="panel" id="panel" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+    <header><h2 id="pTitle">Record your voice</h2><button id="pClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg></button></header>
+    <p id="pInfo">Tap the red button, read the line, then tap it again to stop. Your recordings are saved with this page, so anyone you share it with hears you. Lines you skip use the device voice.</p>
+    <p id="msg" role="status"></p>
+    <ol id="lines"></ol>
+  </div>
+</div>
+<audio id="aud" preload="auto"></audio>
 
 <script>
 {
@@ -114,7 +148,24 @@ function speak(txt) {
   try { syn.speak(u); } catch (e) { talking = false; }
 }
 let cur = null;
-function hush() { syn?.cancel(); talking = false; }
+const aud = $('aud');
+let clips = {}, mode = '';                  /* clips[i] = { a: data URL, t: caption text } */
+const clipFor = i => clips[i] && clips[i].t === S[i].t ? clips[i].a : null;
+function say(i) {
+  hush();
+  if (!voiceOn) return;
+  const a = clipFor(i);
+  if (a) {
+    mode = 'clip'; aud.src = a;
+    aud.play().catch(() => { mode = 'tts'; speak(S[i].t); });
+  } else { mode = 'tts'; speak(S[i].t); }
+}
+function busy() {
+  if (mode === 'clip') return !aud.paused && !aud.ended;
+  if (mode === 'tts') return talking && syn?.speaking !== false;
+  return false;
+}
+function hush() { syn?.cancel(); talking = false; aud.pause(); mode = ''; }
 function drawVoice() {
   $('voice').setAttribute('aria-pressed', voiceOn);
   $('voice').setAttribute('aria-label', voiceOn ? 'Voice is on' : 'Voice is off');
@@ -123,13 +174,13 @@ function drawVoice() {
     : '<path d="m15 9.2 1.2-1.2 2.3 2.3 2.3-2.3 1.2 1.2-2.3 2.3 2.3 2.3-1.2 1.2-2.3-2.3-2.3 2.3-1.2-1.2 2.3-2.3z"/>');
 }
 drawVoice();
-if (!syn) $('voice').hidden = true;
+
 $('voice').onclick = () => {
   voiceOn = !voiceOn; drawVoice();
   try { localStorage.setItem('moonVoice', voiceOn ? 'on' : 'off'); } catch (e) {}
-  voiceOn ? speak(S[step].t) : hush();
+  voiceOn ? say(step) : hush();
 };
-$('cap').onclick = () => { voiceOn = true; drawVoice(); speak(S[step].t); };
+$('cap').onclick = () => { voiceOn = true; drawVoice(); say(step); };
 
 const dots = $('dots');
 dots.innerHTML = S.map(() => '<i></i>').join('');
@@ -143,10 +194,10 @@ function go(i) {
   step = Math.max(0, Math.min(S.length - 1, i));
   tIn = 0; held = 0; ended = false;
   setCap(S[step].t);
-  if (started) speak(S[step].t);
+  if (started) say(step);
   [...dots.children].forEach((d, k) => d.className = k === step ? 'on' : k < step ? 'past' : '');
   $('winBox').classList.toggle('hi', S[step].hi === 'window');
-  window.claude?.hot?.snapshot?.(() => ({ step }));
+  window.claude?.hot?.snapshot?.(() => ({ step, panel: !$('panel').hidden }));
 }
 function setPlay(p) {
   playing = p;
@@ -161,7 +212,7 @@ function begin() {
   started = true;
   if (ended) go(0);
   setPlay(true);
-  if (fresh || !talking) speak(S[step].t);
+  if (fresh || !busy()) say(step);
 }
 
 $('go').onclick = begin;
@@ -360,7 +411,7 @@ function loop(now) {
   tIn += dt;
   if (playing) {
     held += dt;
-    if (held >= S[step].d && !(talking && syn?.speaking !== false && held < S[step].d + 12)) {
+    if (held >= S[step].d && !(busy() && held < S[step].d + 20)) {
       if (step < S.length - 1) go(step + 1);
       else { ended = true; setPlay(false); }
     }
@@ -369,7 +420,103 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-const boot = d => { go(d?.step | 0); requestAnimationFrame(loop); };
+const boot = d => { go(d?.step | 0); requestAnimationFrame(loop); if (d?.panel) wantPanel = true; };
+
+/* ---------- grown-ups: record your own voice ---------- */
+let db = null, wantPanel = false, recIdx = -1, rec = null, stream = null, recTimer = 0;
+const ico = {
+  rec: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>',
+  del: '<svg viewBox="0 0 24 24"><path d="M9 4h6l1 2h4v2H4V6h4zM6 9h12l-1 11H7z"/></svg>'
+};
+function msg(t) { $('msg').textContent = t || ''; }
+function drawLines() {
+  const n = S.filter((_, i) => clipFor(i)).length;
+  $('pTitle').textContent = `Record your voice (${n} of ${S.length})`;
+  $('recBtn').textContent = n ? `My voice: ${n} of ${S.length}` : 'Record my voice';
+  $('lines').innerHTML = S.map((s, i) => {
+    const has = !!clipFor(i), live = recIdx === i;
+    return `<li><b>${i + 1}</b><span class="${has ? 'has' : ''}"></span>
+      <button class="rec${live ? ' live' : ''}" data-r="${i}" aria-label="${live ? 'Stop recording' : 'Record'} line ${i + 1}" ${recIdx >= 0 && !live ? 'disabled' : ''}>${live ? ico.stop : ico.rec}</button>
+      <button data-p="${i}" aria-label="Play line ${i + 1}" ${has && recIdx < 0 ? '' : 'disabled'}>${ico.play}</button>
+      <button data-d="${i}" aria-label="Delete line ${i + 1}" ${has && recIdx < 0 ? '' : 'disabled'}>${ico.del}</button></li>`;
+  }).join('');
+  [...$('lines').querySelectorAll('span')].forEach((el, i) => el.textContent = S[i].t);
+}
+function openPanel() { setPlay(false); hush(); msg(''); drawLines(); $('panel').hidden = false; $('pClose').focus(); }
+function closePanel() { if (recIdx >= 0) stopRec(); $('panel').hidden = true; window.claude?.hot?.snapshot?.(() => ({ step, panel: false })); }
+$('recBtn').onclick = openPanel;
+$('pClose').onclick = closePanel;
+$('panel').addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); e.stopPropagation(); });
+
+$('lines').onclick = async e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.r != null) { const i = +b.dataset.r; recIdx === i ? stopRec() : startRec(i); }
+  if (b.dataset.p != null) { hush(); mode = 'clip'; aud.src = clipFor(+b.dataset.p); aud.play().catch(() => {}); }
+  if (b.dataset.d != null) {
+    const i = +b.dataset.d;
+    try { await db.doc('voice/c' + i).delete(); delete clips[i]; drawLines(); msg(''); }
+    catch (err) { msg('Couldn’t delete that one. Please try again.'); }
+  }
+};
+
+async function startRec(i) {
+  hush(); msg('');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (err) {
+    msg(err?.name === 'NotFoundError' ? 'No microphone was found on this device.'
+      : 'The microphone isn’t available. If a box just asked to use it and you said yes, tap the red button again. In the Claude phone app, open this page at claude.ai in a browser instead.');
+    return;
+  }
+  const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(t => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+  const parts = [];
+  try { rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 }); }
+  catch (err) { msg('This browser can’t record audio. Try Chrome, Edge or Safari.'); stream.getTracks().forEach(t => t.stop()); return; }
+  rec.ondataavailable = ev => ev.data.size && parts.push(ev.data);
+  rec.onstop = () => {
+    stream?.getTracks().forEach(t => t.stop()); stream = null;
+    const blob = new Blob(parts, { type: rec.mimeType || type || 'audio/webm' });
+    const fr = new FileReader();
+    fr.onload = () => saveClip(i, fr.result);
+    fr.readAsDataURL(blob);
+  };
+  rec.start(); recIdx = i; drawLines();
+  recTimer = setTimeout(stopRec, 15000);     /* lines are short: stop after 15 seconds */
+}
+function stopRec() {
+  clearTimeout(recTimer);
+  if (rec && rec.state !== 'inactive') rec.stop();
+  recIdx = -1; drawLines();
+}
+async function saveClip(i, a) {
+  msg('Saving…');
+  try {
+    await db.doc('voice/c' + i).set({ i, a, t: S[i].t, at: Date.now() });
+    clips[i] = { a, t: S[i].t }; msg('Saved. Tap play to hear it.');
+  } catch (err) { msg('Couldn’t save that recording. Try a shorter take.'); }
+  drawLines();
+  hush(); mode = 'clip'; aud.src = a; aud.play().catch(() => {});
+}
+
+(async () => {
+  db = await window.claude?.use?.('db');
+  if (!db) return;
+  db.collection('voice').onSnapshot(snap => {
+    const next = {};
+    snap.docs.forEach(d => { const v = d.data(), k = Number.isInteger(v?.i) ? v.i : +(/^c(\d+)$/.exec(d.id || '')?.[1] ?? -1); if (k >= 0 && typeof v?.a === 'string' && v.a.startsWith('data:audio/')) next[k] = { a: v.a, t: v.t }; });
+    clips = next;
+    if (!$('panel').hidden && recIdx < 0) drawLines();
+    else { const n = S.filter((_, i) => clipFor(i)).length; $('recBtn').textContent = n ? `My voice: ${n} of ${S.length}` : 'Record my voice'; }
+  }, () => {});
+  const user = await window.claude?.use?.('user');
+  const canEdit = (await user?.canEdit?.()) ?? false;
+  if (canEdit && navigator.mediaDevices?.getUserMedia) {
+    $('recBtn').hidden = false;
+    if (wantPanel) openPanel();
+  }
+})();
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>
